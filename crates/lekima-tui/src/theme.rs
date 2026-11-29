@@ -10,7 +10,7 @@
 use ratatui::style::Color;
 
 /// Canonical theme names, in settings-cycle order.
-pub const THEMES: [&str; 12] = [
+pub const THEMES: [&str; 17] = [
     "cyber",
     "amber",
     "mono",
@@ -23,6 +23,11 @@ pub const THEMES: [&str; 12] = [
     "tokyonight",
     "catppuccin",
     "light",
+    "solarized-light",
+    "catppuccin-latte",
+    "gruvbox-light",
+    "tokyonight-day",
+    "rose-pine-dawn",
 ];
 
 /// Glyph set: block-drawing for modern terminals, ASCII for stripped-down ones.
@@ -727,6 +732,136 @@ impl Theme {
         }
     }
 
+    /// Solarized Light: warm cream ground with crisp solarized inks.
+    #[must_use]
+    pub const fn solarized_light() -> Self {
+        Self {
+            accent: Color::Rgb(33, 138, 130),
+            accent_alt: Color::Rgb(24, 105, 166),
+            hot: Color::Rgb(196, 42, 39),
+            warn: Color::Rgb(140, 102, 0),
+            text: Color::Rgb(88, 110, 117),
+            muted: Color::Rgb(88, 110, 117),
+            dim: Color::Rgb(147, 161, 161),
+            ground: Color::Rgb(253, 246, 227),
+            selection_bg: Color::Rgb(238, 232, 213),
+            selection_fg: Color::Rgb(7, 54, 66),
+            panel: Color::Rgb(24, 105, 166),
+            overlay: Color::Rgb(196, 42, 39),
+            badge_bg: Color::Rgb(20, 114, 107),
+            badge_fg: Color::Rgb(253, 246, 227),
+            meter_full: Color::Rgb(33, 138, 130),
+            meter_empty: Color::Rgb(238, 232, 213),
+            glyphs: Glyphs::UNICODE,
+            density: Density::Compact,
+            motion: Motion::Auto,
+        }
+    }
+
+    /// Catppuccin Latte: soft off-white ground with pastel-inspired inks.
+    #[must_use]
+    pub const fn catppuccin_latte() -> Self {
+        Self {
+            accent: Color::Rgb(56, 148, 36),
+            accent_alt: Color::Rgb(26, 93, 224),
+            hot: Color::Rgb(210, 15, 57),
+            warn: Color::Rgb(158, 92, 0),
+            text: Color::Rgb(76, 79, 105),
+            muted: Color::Rgb(92, 95, 119),
+            dim: Color::Rgb(156, 160, 176),
+            ground: Color::Rgb(239, 241, 245),
+            selection_bg: Color::Rgb(204, 208, 218),
+            selection_fg: Color::Rgb(76, 79, 105),
+            panel: Color::Rgb(136, 57, 239),
+            overlay: Color::Rgb(210, 15, 57),
+            badge_bg: Color::Rgb(45, 128, 30),
+            badge_fg: Color::Rgb(255, 255, 255),
+            meter_full: Color::Rgb(26, 93, 224),
+            meter_empty: Color::Rgb(204, 208, 218),
+            glyphs: Glyphs::UNICODE,
+            density: Density::Compact,
+            motion: Motion::Auto,
+        }
+    }
+
+    /// Gruvbox Light: warm parchment ground with retro earthy inks.
+    #[must_use]
+    pub const fn gruvbox_light() -> Self {
+        Self {
+            accent: Color::Rgb(121, 116, 14),
+            accent_alt: Color::Rgb(7, 102, 120),
+            hot: Color::Rgb(157, 0, 6),
+            warn: Color::Rgb(148, 92, 10),
+            text: Color::Rgb(60, 56, 54),
+            muted: Color::Rgb(102, 92, 84),
+            dim: Color::Rgb(168, 153, 132),
+            ground: Color::Rgb(251, 241, 199),
+            selection_bg: Color::Rgb(235, 219, 178),
+            selection_fg: Color::Rgb(40, 40, 40),
+            panel: Color::Rgb(175, 58, 3),
+            overlay: Color::Rgb(157, 0, 6),
+            badge_bg: Color::Rgb(7, 102, 120),
+            badge_fg: Color::Rgb(251, 241, 199),
+            meter_full: Color::Rgb(121, 116, 14),
+            meter_empty: Color::Rgb(213, 196, 161),
+            glyphs: Glyphs::UNICODE,
+            density: Density::Compact,
+            motion: Motion::Auto,
+        }
+    }
+
+    /// Tokyo Night Day: cool crisp daylight ground with vivid cobalt inks.
+    #[must_use]
+    pub const fn tokyonight_day() -> Self {
+        Self {
+            accent: Color::Rgb(88, 117, 57),
+            accent_alt: Color::Rgb(41, 91, 181),
+            hot: Color::Rgb(186, 26, 74),
+            warn: Color::Rgb(118, 88, 44),
+            text: Color::Rgb(52, 59, 88),
+            muted: Color::Rgb(86, 95, 137),
+            dim: Color::Rgb(150, 156, 176),
+            ground: Color::Rgb(225, 226, 231),
+            selection_bg: Color::Rgb(196, 200, 218),
+            selection_fg: Color::Rgb(34, 38, 58),
+            panel: Color::Rgb(120, 71, 189),
+            overlay: Color::Rgb(186, 26, 74),
+            badge_bg: Color::Rgb(41, 91, 181),
+            badge_fg: Color::Rgb(255, 255, 255),
+            meter_full: Color::Rgb(41, 91, 181),
+            meter_empty: Color::Rgb(196, 200, 218),
+            glyphs: Glyphs::UNICODE,
+            density: Density::Compact,
+            motion: Motion::Auto,
+        }
+    }
+
+    /// Rosé Pine Dawn: warm rosy paper with muted pine and berry inks.
+    #[must_use]
+    pub const fn rose_pine_dawn() -> Self {
+        Self {
+            accent: Color::Rgb(40, 105, 131),
+            accent_alt: Color::Rgb(52, 114, 125),
+            hot: Color::Rgb(168, 72, 100),
+            warn: Color::Rgb(152, 86, 10),
+            text: Color::Rgb(87, 82, 121),
+            muted: Color::Rgb(108, 103, 138),
+            dim: Color::Rgb(152, 147, 165),
+            ground: Color::Rgb(250, 244, 237),
+            selection_bg: Color::Rgb(242, 233, 222),
+            selection_fg: Color::Rgb(87, 82, 121),
+            panel: Color::Rgb(118, 92, 148),
+            overlay: Color::Rgb(168, 72, 100),
+            badge_bg: Color::Rgb(40, 105, 131),
+            badge_fg: Color::Rgb(250, 244, 237),
+            meter_full: Color::Rgb(40, 105, 131),
+            meter_empty: Color::Rgb(223, 218, 217),
+            glyphs: Glyphs::UNICODE,
+            density: Density::Compact,
+            motion: Motion::Auto,
+        }
+    }
+
     /// Applies a configured animation policy. `LEKIMA_MOTION` wins.
     #[must_use]
     pub fn with_motion(mut self, spec: &str) -> Self {
@@ -844,8 +979,13 @@ impl Theme {
                 "synthwave" | "synth" => Self::synthwave(),
                 "matrix" => Self::matrix(),
                 "solarized" | "solarized-dark" => Self::solarized(),
+                "solarized-light" => Self::solarized_light(),
                 "tokyonight" | "tokyo-night" | "tokyo" => Self::tokyonight(),
+                "tokyonight-day" | "tokyo-night-day" | "tokyo-day" => Self::tokyonight_day(),
                 "catppuccin" | "mocha" => Self::catppuccin(),
+                "catppuccin-latte" | "latte" => Self::catppuccin_latte(),
+                "gruvbox-light" | "gruv-light" => Self::gruvbox_light(),
+                "rose-pine-dawn" | "rosepine-dawn" | "dawn" => Self::rose_pine_dawn(),
                 _ => Self::cyber(),
             }
         };
@@ -871,10 +1011,15 @@ impl Theme {
             "mono" | "none" | "monochrome" => "mono",
             "amber" => "amber",
             "gruvbox" | "gruv" => "gruvbox",
+            "gruvbox-light" | "gruv-light" => "gruvbox-light",
             "synthwave" | "synth" => "synthwave",
             "solarized" | "solarized-dark" => "solarized",
+            "solarized-light" => "solarized-light",
             "tokyonight" | "tokyo-night" | "tokyo" => "tokyonight",
+            "tokyonight-day" | "tokyo-night-day" | "tokyo-day" => "tokyonight-day",
             "catppuccin" | "mocha" => "catppuccin",
+            "catppuccin-latte" | "latte" => "catppuccin-latte",
+            "rose-pine-dawn" | "rosepine-dawn" | "dawn" => "rose-pine-dawn",
             "cyber" => "cyber",
             "dracula" => "dracula",
             "nord" => "nord",
@@ -965,6 +1110,34 @@ mod tests {
     }
 
     #[test]
+    fn light_themes_and_aliases_resolve() {
+        for (input, canonical, expected) in [
+            (
+                "solarized-light",
+                "solarized-light",
+                Theme::solarized_light(),
+            ),
+            ("latte", "catppuccin-latte", Theme::catppuccin_latte()),
+            (
+                "catppuccin-latte",
+                "catppuccin-latte",
+                Theme::catppuccin_latte(),
+            ),
+            ("gruv-light", "gruvbox-light", Theme::gruvbox_light()),
+            ("gruvbox-light", "gruvbox-light", Theme::gruvbox_light()),
+            ("tokyo-day", "tokyonight-day", Theme::tokyonight_day()),
+            ("tokyonight-day", "tokyonight-day", Theme::tokyonight_day()),
+            ("dawn", "rose-pine-dawn", Theme::rose_pine_dawn()),
+            ("rose-pine-dawn", "rose-pine-dawn", Theme::rose_pine_dawn()),
+        ] {
+            assert_eq!(Theme::canonical_name(input), Some(canonical));
+            let resolved = Theme::resolve_with(input, "unicode", "compact", None, false, false);
+            assert_eq!(resolved.accent, expected.accent, "{input}");
+            assert_eq!(resolved.ground, expected.ground, "{input}");
+        }
+    }
+
+    #[test]
     fn concept_glyphs_are_single_cell_and_present() {
         use unicode_width::UnicodeWidthStr;
 
@@ -1019,8 +1192,13 @@ mod tests {
             ("synthwave", Theme::synthwave()),
             ("matrix", Theme::matrix()),
             ("solarized", Theme::solarized()),
+            ("solarized-light", Theme::solarized_light()),
             ("tokyonight", Theme::tokyonight()),
+            ("tokyonight-day", Theme::tokyonight_day()),
             ("catppuccin", Theme::catppuccin()),
+            ("catppuccin-latte", Theme::catppuccin_latte()),
+            ("gruvbox-light", Theme::gruvbox_light()),
+            ("rose-pine-dawn", Theme::rose_pine_dawn()),
         ];
         for (name, theme) in palettes {
             let ratio = |color| {

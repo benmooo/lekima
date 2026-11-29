@@ -283,6 +283,24 @@ not an identity; it never moves the title or the rail.
   paused/stopped, flat and dim without audio.
 - The spectrum is the last HUD segment, so it clips first on narrow terminals.
 
+### Zen mode
+
+- `Z` (strictly uppercase), `:zen`, or `lekima tui --zen` switches to the
+  full-canvas listening stage (`[ZEN]`): whisper header (`// ZEN · DISC`),
+  Braille circular visualiser + arc-contour radiating lyrics, centered track
+  identity and expanded progress rail, and whisper footer.
+- `v` cycles visualiser styles: `disc` (default: spinning Braille platter with
+  specular glint + 72-spoke outer radial FFT spectrum), `ring` (80-spoke radial
+  spectrum with inner harmonic echo), and `orbit` (concentric bass/mid/treble
+  harmonic rings). Persisted in `[ui] zen_style` and `lekima ui --zen-style`.
+- Lyrics curve along the outer right arc of the spectrum (`>= 96×22`) bridged
+  by an audio-reactive emission ray (`·┄━━▶`), stack beneath the circle on
+  compact viewports (`80×24`), and re-center the spectrum symmetrically when
+  instrumental or hidden (`L`). `i` toggles whisper chrome; `S`, `?`, and `:`
+  open over Zen Mode and return cleanly on close.
+- Honours every theme, `NO_COLOR`/`Mono`, ASCII (`<= U+007E`), and
+  `Motion::Reduced` (static emblem + zero idle redraws).
+
 ### Toasts
 
 - Application messages appear as a console alert in the **bottom-right**, above

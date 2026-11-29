@@ -29,7 +29,7 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
     let json = cli.json;
 
     match cli.command {
-        TopCommand::Tui => {
+        TopCommand::Tui { zen } => {
             ensure_daemon(&socket, &paths, &config).await?;
             let preferences = lekima_tui::UiPreferences {
                 theme: config.ui.theme.clone(),
@@ -38,13 +38,14 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
                 motion: config.ui.motion.clone(),
                 lyrics_offset_ms: config.ui.lyrics_offset_ms,
                 lyrics_translation: config.ui.lyrics_translation,
+                zen_style: config.ui.zen_style.clone(),
             };
             let devices = lekima_audio::devices()
                 .unwrap_or_default()
                 .into_iter()
                 .map(|device| device.name)
                 .collect();
-            let changed = lekima_tui::run(socket, preferences, devices)
+            let changed = lekima_tui::run(socket, preferences, devices, zen)
                 .await
                 .map_err(|error| Failure::internal(error.to_string()))?;
             if let Some(preferences) = changed
@@ -56,6 +57,7 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
                     &preferences.motion,
                     preferences.lyrics_offset_ms,
                     preferences.lyrics_translation,
+                    &preferences.zen_style,
                 )
             {
                 tracing::warn!(%error, "failed to persist UI settings");
@@ -820,6 +822,7 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
             motion,
             lyrics_offset,
             translation,
+            zen_style,
         } => {
             let mut ui = config.ui.clone();
             let changed = theme.is_some()
@@ -827,7 +830,8 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
                 || density.is_some()
                 || motion.is_some()
                 || lyrics_offset.is_some()
-                || translation.is_some();
+                || translation.is_some()
+                || zen_style.is_some();
             if let Some(value) = theme {
                 ui.theme = lekima_tui::Theme::canonical_name(&value)
                     .filter(|name| *name == "auto" || lekima_tui::THEMES.contains(name))
@@ -863,6 +867,17 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
                     "on"
                 );
             }
+            if let Some(value) = zen_style {
+                ui.zen_style = lekima_tui::ZenStyle::canonical_name(&value)
+                    .ok_or_else(|| {
+                        Failure::usage(format!(
+                            "unknown zen style `{}`; choose one of {}",
+                            value.trim(),
+                            lekima_tui::ZEN_STYLES.join(", ")
+                        ))
+                    })?
+                    .to_owned();
+            }
             if changed {
                 lekima_config::save_ui(
                     &paths.config_file(),
@@ -872,6 +887,7 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
                     &ui.motion,
                     ui.lyrics_offset_ms,
                     ui.lyrics_translation,
+                    &ui.zen_style,
                 )?;
             }
             if json {
@@ -885,17 +901,19 @@ pub async fn execute(cli: Cli, paths: Paths, config: Config) -> Result<(), Failu
                         "resolved_theme": lekima_tui::Theme::resolved_name(&ui.theme),
                         "lyrics_offset_ms": ui.lyrics_offset_ms,
                         "lyrics_translation": ui.lyrics_translation,
+                        "zen_style": ui.zen_style,
                     })),
                     None,
                 );
             } else {
                 crate::say!(
-                    "theme {} · glyphs {} · density {} · motion {} · translation {}",
+                    "theme {} · glyphs {} · density {} · motion {} · translation {} · zen {}",
                     ui.theme,
                     ui.glyphs,
                     ui.density,
                     ui.motion,
-                    if ui.lyrics_translation { "on" } else { "off" }
+                    if ui.lyrics_translation { "on" } else { "off" },
+                    ui.zen_style
                 );
             }
             Ok(())

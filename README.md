@@ -62,6 +62,14 @@ $ lekima status --json
 
 ## Status
 
+`0.15.0` introduces TUI **Zen Mode** (`Z`, `:zen`, or `lekima tui --zen`) with
+a Braille spinning disc and reactive circular FFT spectrum (`disc`, `ring`,
+`orbit`), arc-contour radiating lyrics, five new light themes
+(`solarized-light`, `catppuccin-latte`, `gruvbox-light`, `tokyonight-day`,
+`rose-pine-dawn`), and automatic audio output fallback when the OS default
+device fails to open. See
+[`docs/proposals/2026-11-29-zen-mode.md`](docs/proposals/2026-11-29-zen-mode.md).
+
 `0.14.0` adds live audio output device switching and automatic hot-swap
 recovery: `lekima audio-device <name|default>` switches the running daemon in
 place without restarting, MCP (`list_devices`, `set_audio_device`), HTTP

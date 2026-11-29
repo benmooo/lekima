@@ -24,6 +24,7 @@ use crate::app::{
 };
 use crate::keymap::{self, Section};
 use crate::theme::{Density, Theme};
+use crate::zen::{self, ArcLyricsLayout, EnergyEnvelope, VisualiserInput, ZenBreakpoint};
 
 const MIN_WIDTH: u16 = 24;
 const SIDEBAR_WIDTH: u16 = 24;
@@ -70,6 +71,18 @@ pub fn draw(frame: &mut Frame, app: &mut App, theme: &Theme) {
             ))),
             area,
         );
+        return;
+    }
+
+    if app.is_zen_backdrop() {
+        let dock = draw_zen(frame, app, theme, area);
+        draw_toast(frame, app, theme, area, dock.map(LyricsPlacement::Bottom));
+        if app.mode == Mode::Help {
+            draw_help(frame, app, theme, area);
+        }
+        if app.mode == Mode::Settings {
+            draw_settings(frame, app, theme, area);
+        }
         return;
     }
 
@@ -3097,6 +3110,7 @@ fn draw_footer(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
             ),
         ),
         Mode::Playlists => ("PLAYLISTS", playlist_hints(theme, area.width)),
+        Mode::Zen => ("ZEN", zen_hints(app, theme, area.width)),
         Mode::Settings => (
             "UI",
             format!(
@@ -3172,7 +3186,7 @@ fn draw_footer(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
             ));
         }
         spans.push(Span::styled(hints, Style::new().fg(theme.muted)));
-        if app.lyrics_open && area.width >= 80 {
+        if app.mode != Mode::Zen && app.lyrics_open && area.width >= 80 {
             spans.push(Span::styled(
                 format!(" {} L close", theme.glyphs.separator),
                 Style::new().fg(theme.muted),
@@ -3731,15 +3745,24 @@ fn centred_box(area: Rect, width: u16, height: u16) -> Rect {
 }
 
 fn progress_spans<'a>(app: &App, duration: u64, theme: &Theme) -> Vec<Span<'a>> {
-    const CELLS: usize = HUD_PROGRESS_CELLS;
+    progress_spans_sized(app, duration, theme, HUD_PROGRESS_CELLS)
+}
+
+fn progress_spans_sized<'a>(
+    app: &App,
+    duration: u64,
+    theme: &Theme,
+    cells: usize,
+) -> Vec<Span<'a>> {
+    let cells = cells.max(3);
     let ratio = if duration == 0 {
         0.0
     } else {
         (app.status.position_ms as f64 / duration as f64).clamp(0.0, 1.0)
     };
-    let played = ((ratio * CELLS as f64).round() as usize).min(CELLS - 1);
-    let mut spans = Vec::with_capacity(CELLS);
-    for cell in 0..CELLS {
+    let played = ((ratio * cells as f64).round() as usize).min(cells - 1);
+    let mut spans = Vec::with_capacity(cells);
+    for cell in 0..cells {
         if cell == played {
             spans.push(Span::styled(
                 theme.glyphs.progress_head,
@@ -3749,8 +3772,8 @@ fn progress_spans<'a>(app: &App, duration: u64, theme: &Theme) -> Vec<Span<'a>> 
             ));
             continue;
         }
-        let start_ms = u128::from(duration) * cell as u128 / CELLS as u128;
-        let end_ms = u128::from(duration) * (cell + 1) as u128 / CELLS as u128;
+        let start_ms = u128::from(duration) * cell as u128 / cells as u128;
+        let end_ms = u128::from(duration) * (cell + 1) as u128 / cells as u128;
         let buffered = app.status.buffered.iter().any(|range| {
             u128::from(range.start_ms) < end_ms && u128::from(range.end_ms) > start_ms
         });
@@ -3811,6 +3834,915 @@ fn clock(ms: u64) -> String {
     } else {
         format!("{minutes:02}:{seconds:02}")
     }
+}
+
+fn zen_hints(app: &App, theme: &Theme, width: u16) -> String {
+    let sep = theme.glyphs.separator;
+    let style = app.zen.style.as_str();
+    if width >= 112 {
+        format!(
+            "space pause {sep} n/p skip {sep} h/l seek {sep} v {style} {sep} L lyrics {sep} t trans {sep} [ ] offset {sep} S theme {sep} i chrome {sep} esc exit"
+        )
+    } else if width >= 84 {
+        format!(
+            "space {sep} n/p {sep} v {style} {sep} L lyrics {sep} t trans {sep} S theme {sep} i chrome {sep} esc exit"
+        )
+    } else if width >= 56 {
+        format!("space {sep} n/p {sep} v {style} {sep} L lyrics {sep} esc exit")
+    } else {
+        format!("space {sep} v {style} {sep} esc")
+    }
+}
+
+fn draw_zen(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) -> Option<Rect> {
+    let bp = zen::classify_breakpoint(area.width, area.height);
+    let show_header = app.zen.show_chrome && area.height >= 6;
+    let show_footer = app.zen.show_chrome || app.mode == Mode::Command;
+
+    match bp {
+        ZenBreakpoint::Micro => None,
+        ZenBreakpoint::Tiny => {
+            draw_zen_tiny(frame, app, theme, area, show_header, show_footer);
+            None
+        }
+        ZenBreakpoint::Narrow => {
+            draw_zen_narrow(frame, app, theme, area, show_header, show_footer);
+            None
+        }
+        ZenBreakpoint::Stacked | ZenBreakpoint::Arc => {
+            let header_h = u16::from(show_header);
+            let footer_h = u16::from(show_footer);
+            let dock_h = if app.status.track.is_some() { 3 } else { 0 };
+            let [header_area, stage_area, dock_area, footer_area] = Layout::vertical([
+                Constraint::Length(header_h),
+                Constraint::Min(4),
+                Constraint::Length(dock_h),
+                Constraint::Length(footer_h),
+            ])
+            .areas(area);
+
+            if show_header {
+                draw_zen_header(frame, app, theme, header_area);
+            }
+            if app.status.track.is_none() {
+                draw_zen_empty(frame, theme, stage_area);
+            } else if bp == ZenBreakpoint::Arc {
+                draw_zen_arc_stage(frame, app, theme, stage_area);
+            } else {
+                draw_zen_stacked_stage(frame, app, theme, stage_area);
+            }
+            if dock_h > 0 {
+                draw_zen_dock(frame, app, theme, dock_area);
+            }
+            if show_footer {
+                draw_footer(frame, app, theme, footer_area);
+            }
+            (dock_h > 0).then_some(dock_area)
+        }
+    }
+}
+
+fn draw_zen_header(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
+    if area.width < 12 || area.height == 0 {
+        return;
+    }
+    let sep = theme.glyphs.separator;
+    let mut left_spans = vec![
+        Span::styled(
+            " // ZEN",
+            Style::new().fg(theme.panel).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(format!(" {sep} "), Style::new().fg(theme.dim)),
+        Span::styled(app.zen.style.label(), Style::new().fg(theme.accent_alt)),
+    ];
+    if app.lyrics_offset_ms != 0 && area.width >= 52 {
+        let sign = if app.lyrics_offset_ms > 0 { "+" } else { "" };
+        left_spans.push(Span::styled(format!(" {sep} "), Style::new().fg(theme.dim)));
+        left_spans.push(Span::styled(
+            format!("OFFSET {sign}{}ms", app.lyrics_offset_ms),
+            Style::new().fg(theme.accent_alt),
+        ));
+    }
+
+    let mut right_spans: Vec<Span<'static>> = Vec::new();
+    let push_pill = |spans: &mut Vec<Span<'static>>, text: String, style: Style| {
+        if !spans.is_empty() {
+            spans.push(Span::styled("  ", Style::new()));
+        }
+        spans.push(Span::styled(text, style));
+    };
+
+    if app.status.muted {
+        push_pill(
+            &mut right_spans,
+            "MUTE".to_owned(),
+            Style::new().fg(theme.warn).add_modifier(Modifier::BOLD),
+        );
+    } else if area.width >= 50 {
+        push_pill(
+            &mut right_spans,
+            format!("VOL {}", volume_bar(app.status.volume, theme)),
+            Style::new().fg(theme.muted),
+        );
+    }
+    match app.status.repeat {
+        RepeatMode::Off => {}
+        RepeatMode::All => push_pill(
+            &mut right_spans,
+            format!("[{} ALL]", theme.glyphs.repeat),
+            Style::new().fg(theme.accent),
+        ),
+        RepeatMode::One => push_pill(
+            &mut right_spans,
+            format!("[{} 1]", theme.glyphs.repeat),
+            Style::new().fg(theme.accent),
+        ),
+    }
+    if app.status.shuffle {
+        push_pill(
+            &mut right_spans,
+            format!("[{}]", theme.glyphs.shuffle),
+            Style::new().fg(theme.accent),
+        );
+    }
+    if area.width >= 76 && app.status.track.is_some() {
+        push_pill(
+            &mut right_spans,
+            app.status.quality.as_str().to_ascii_uppercase(),
+            Style::new().fg(theme.muted),
+        );
+        if app.status.cached {
+            push_pill(
+                &mut right_spans,
+                "CACHE".to_owned(),
+                Style::new().fg(theme.accent_alt),
+            );
+        }
+        if app
+            .status
+            .track
+            .as_ref()
+            .is_some_and(|track| is_preview(&app.status, track))
+        {
+            push_pill(
+                &mut right_spans,
+                "PREVIEW".to_owned(),
+                Style::new().fg(theme.warn),
+            );
+        }
+    }
+
+    let left_w: usize = left_spans
+        .iter()
+        .map(|span| UnicodeWidthStr::width(span.content.as_ref()))
+        .sum();
+    let right_w: usize = right_spans
+        .iter()
+        .map(|span| UnicodeWidthStr::width(span.content.as_ref()))
+        .sum();
+    let total_w = usize::from(area.width);
+
+    if left_w + right_w + 2 <= total_w {
+        let gap = total_w.saturating_sub(left_w + right_w + 1);
+        left_spans.push(Span::raw(" ".repeat(gap)));
+        left_spans.extend(right_spans);
+    }
+
+    frame.render_widget(Paragraph::new(Line::from(left_spans)), area);
+}
+
+fn draw_zen_arc_stage(frame: &mut Frame, app: &App, theme: &Theme, stage: Rect) {
+    let lyrics_ready = app
+        .zen
+        .show_lyrics
+        .then(|| app.lyrics_state.ready())
+        .flatten();
+    let has_arc_lyrics = lyrics_ready.is_some();
+
+    let canvas_h = stage.height.saturating_sub(2).clamp(10, 26);
+    let max_canvas_w = if has_arc_lyrics {
+        (stage.width / 2).saturating_sub(2)
+    } else {
+        stage.width.saturating_sub(4)
+    };
+    let canvas_w = (canvas_h.saturating_mul(2).saturating_add(4))
+        .min(max_canvas_w)
+        .max(12);
+
+    let canvas_x = if has_arc_lyrics {
+        let target_cx = stage.width as f32 * 0.28;
+        let offset = (target_cx - canvas_w as f32 * 0.5).max(1.0) as u16;
+        stage.x.saturating_add(offset)
+    } else {
+        stage
+            .x
+            .saturating_add(stage.width.saturating_sub(canvas_w) / 2)
+    };
+    let canvas_y = stage
+        .y
+        .saturating_add(stage.height.saturating_sub(canvas_h) / 2);
+
+    let canvas_rect = Rect {
+        x: canvas_x,
+        y: canvas_y,
+        width: canvas_w.min(stage.x.saturating_add(stage.width).saturating_sub(canvas_x)),
+        height: canvas_h.min(
+            stage
+                .y
+                .saturating_add(stage.height)
+                .saturating_sub(canvas_y),
+        ),
+    };
+
+    draw_zen_canvas(frame, app, theme, canvas_rect);
+
+    if let Some(lyrics) = lyrics_ready {
+        let env = EnergyEnvelope::from_wave(&app.status.wave);
+        let cx_cells = f32::from(canvas_rect.x) + f32::from(canvas_rect.width) * 0.5;
+        let cy_rows = f32::from(canvas_rect.y) + f32::from(canvas_rect.height) * 0.5;
+        let r_outer_cells =
+            f32::from(canvas_rect.width.min(canvas_rect.height.saturating_mul(2))) * 0.48;
+        let rows = zen::layout_arc_lyrics(ArcLyricsLayout {
+            lyrics,
+            active_index: app.active_lyric_index(),
+            show_translation: app.preferences.lyrics_translation,
+            stage_x: stage.x,
+            stage_y: stage.y,
+            stage_width: stage.width,
+            stage_height: stage.height,
+            cx_cells,
+            cy_rows,
+            r_outer_cells,
+            rms: if app.status.status == PlaybackStatus::Playing && !theme.motion.is_reduced() {
+                env.rms
+            } else {
+                0.0
+            },
+            pulse_frames: if theme.motion.is_reduced() {
+                0
+            } else {
+                app.zen.pulse_frames
+            },
+            ascii: theme.glyphs.ascii,
+        });
+
+        for row in rows {
+            if !row.bridge.is_empty() && row.bridge_x < stage.x.saturating_add(stage.width) {
+                let bridge_style = match row.distance {
+                    0 => Style::new().fg(theme.accent).add_modifier(Modifier::BOLD),
+                    1 => Style::new().fg(theme.panel),
+                    _ => Style::new().fg(theme.dim),
+                };
+                let avail = stage
+                    .x
+                    .saturating_add(stage.width)
+                    .saturating_sub(row.bridge_x);
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(row.bridge, bridge_style))),
+                    Rect {
+                        x: row.bridge_x,
+                        y: row.y,
+                        width: avail,
+                        height: 1,
+                    },
+                );
+            }
+            if !row.text.is_empty() && row.text_x < stage.x.saturating_add(stage.width) {
+                let text_style = if row.is_active {
+                    Style::new().fg(theme.text).add_modifier(Modifier::BOLD)
+                } else if row.is_translation {
+                    Style::new().fg(theme.accent_alt)
+                } else {
+                    Style::new().fg(theme.muted)
+                };
+                let avail = stage
+                    .x
+                    .saturating_add(stage.width)
+                    .saturating_sub(row.text_x);
+                frame.render_widget(
+                    Paragraph::new(Line::from(Span::styled(row.text, text_style))),
+                    Rect {
+                        x: row.text_x,
+                        y: row.y,
+                        width: avail,
+                        height: 1,
+                    },
+                );
+            }
+        }
+    } else if app.zen.show_lyrics {
+        draw_zen_lyrics_status_whisper(frame, app, theme, stage, canvas_rect);
+    }
+}
+
+fn draw_zen_stacked_stage(frame: &mut Frame, app: &App, theme: &Theme, stage: Rect) {
+    let lyrics_ready = app
+        .zen
+        .show_lyrics
+        .then(|| app.lyrics_state.ready())
+        .flatten();
+    let lyrics_rows_budget: u16 = if lyrics_ready.is_some() {
+        if app.preferences.lyrics_translation {
+            5
+        } else {
+            4
+        }
+    } else if app.zen.show_lyrics {
+        1
+    } else {
+        0
+    };
+
+    let avail_canvas_h = stage
+        .height
+        .saturating_sub(lyrics_rows_budget.saturating_add(1));
+    let canvas_h = avail_canvas_h.clamp(6, 18);
+    let canvas_w = (canvas_h.saturating_mul(2).saturating_add(4))
+        .min(stage.width.saturating_sub(4))
+        .max(10);
+    let total_block_h = canvas_h.saturating_add(lyrics_rows_budget);
+    let start_y = stage
+        .y
+        .saturating_add(stage.height.saturating_sub(total_block_h) / 2);
+    let canvas_x = stage
+        .x
+        .saturating_add(stage.width.saturating_sub(canvas_w) / 2);
+
+    let canvas_rect = Rect {
+        x: canvas_x,
+        y: start_y,
+        width: canvas_w.min(stage.width),
+        height: canvas_h.min(stage.height),
+    };
+    draw_zen_canvas(frame, app, theme, canvas_rect);
+
+    if let Some(lyrics) = lyrics_ready {
+        let ray_y = canvas_rect.y.saturating_add(canvas_rect.height);
+        if ray_y < stage.y.saturating_add(stage.height) {
+            let env = EnergyEnvelope::from_wave(&app.status.wave);
+            let ray = if theme.glyphs.ascii {
+                "|"
+            } else if env.rms >= 0.45 && !theme.motion.is_reduced() {
+                "┃"
+            } else {
+                "┆"
+            };
+            let ray_style = if app.status.status == PlaybackStatus::Playing {
+                Style::new().fg(theme.accent)
+            } else {
+                Style::new().fg(theme.dim)
+            };
+            let ray_x = stage.x.saturating_add(stage.width / 2);
+            frame.render_widget(
+                Paragraph::new(Line::from(Span::styled(ray, ray_style))),
+                Rect {
+                    x: ray_x,
+                    y: ray_y,
+                    width: 1,
+                    height: 1,
+                },
+            );
+        }
+
+        let max_text_w = usize::from(stage.width.saturating_sub(6));
+        let max_lines = usize::from(lyrics_rows_budget.saturating_sub(1)).max(1);
+        let stacked = zen::layout_stacked_lyrics(
+            lyrics,
+            app.active_lyric_index(),
+            app.preferences.lyrics_translation,
+            max_text_w,
+            max_lines,
+            theme.glyphs.ascii,
+        );
+        for (idx, row) in stacked.into_iter().enumerate() {
+            let y = ray_y.saturating_add(1).saturating_add(idx as u16);
+            if y >= stage.y.saturating_add(stage.height) {
+                break;
+            }
+            let line = if row.is_active {
+                Line::from(vec![
+                    Span::styled(
+                        format!("{} ", theme.glyphs.active),
+                        Style::new().fg(theme.accent).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        row.text,
+                        Style::new().fg(theme.text).add_modifier(Modifier::BOLD),
+                    ),
+                ])
+            } else if row.is_translation {
+                Line::from(Span::styled(row.text, Style::new().fg(theme.accent_alt)))
+            } else {
+                Line::from(Span::styled(row.text, Style::new().fg(theme.muted)))
+            };
+            draw_centered_line(
+                frame,
+                line,
+                Rect {
+                    x: stage.x,
+                    y,
+                    width: stage.width,
+                    height: 1,
+                },
+            );
+        }
+    } else if app.zen.show_lyrics {
+        draw_zen_lyrics_status_whisper(frame, app, theme, stage, canvas_rect);
+    }
+}
+
+fn draw_zen_lyrics_status_whisper(
+    frame: &mut Frame,
+    app: &App,
+    theme: &Theme,
+    stage: Rect,
+    canvas_rect: Rect,
+) {
+    let y = canvas_rect
+        .y
+        .saturating_add(canvas_rect.height)
+        .saturating_add(1);
+    if y >= stage.y.saturating_add(stage.height) {
+        return;
+    }
+    let (text, colour) = match &app.lyrics_state {
+        LyricsState::Loading { .. } => {
+            let dots = if theme.motion.is_reduced() {
+                "..."
+            } else {
+                match (app.frame / 5) % 4 {
+                    0 => "",
+                    1 => ".",
+                    2 => "..",
+                    _ => "...",
+                }
+            };
+            (format!("// LOADING LYRICS{dots}"), theme.muted)
+        }
+        LyricsState::Empty { .. } => ("// INSTRUMENTAL".to_owned(), theme.muted),
+        LyricsState::Error { .. } => ("! lyrics unavailable".to_owned(), theme.warn),
+        LyricsState::Idle | LyricsState::Ready { .. } => return,
+    };
+    draw_centered_line(
+        frame,
+        Line::from(Span::styled(text, Style::new().fg(colour))),
+        Rect {
+            x: stage.x,
+            y,
+            width: stage.width,
+            height: 1,
+        },
+    );
+}
+
+fn draw_zen_canvas(frame: &mut Frame, app: &App, theme: &Theme, rect: Rect) {
+    if rect.width < 6 || rect.height < 4 {
+        return;
+    }
+    let canvas = zen::rasterize_visualiser(VisualiserInput {
+        width: rect.width,
+        height: rect.height,
+        style: app.zen.style,
+        wave: &app.status.wave,
+        status: app.status.status,
+        phase_rad: app.zen.phase_rad,
+        reduced_motion: theme.motion.is_reduced(),
+        pulse_frames: app.zen.pulse_frames,
+        ascii: theme.glyphs.ascii,
+    });
+
+    let buf = frame.buffer_mut();
+    for dy in 0..canvas.height() {
+        for dx in 0..canvas.width() {
+            let (ch, role) = canvas.cell_at(dx, dy);
+            if ch == ' ' {
+                continue;
+            }
+            let x = rect.x.saturating_add(dx);
+            let y = rect.y.saturating_add(dy);
+            if let Some(cell) = buf.cell_mut((x, y)) {
+                let mut text = [0u8; 4];
+                cell.set_symbol(ch.encode_utf8(&mut text));
+                cell.set_fg(role.color(theme));
+            }
+        }
+    }
+
+    // Center spindle / core playback state indicator.
+    let center_x = rect.x.saturating_add(rect.width / 2);
+    let center_y = rect.y.saturating_add(rect.height / 2);
+    let loading = app.status.loading || app.status.buffering;
+    let symbol = if loading {
+        spinner_glyph(app, theme)
+    } else {
+        glyph(app.status.status, theme)
+    };
+    let colour = if loading {
+        theme.warn
+    } else {
+        state_colour(app.status.status, theme)
+    };
+    let sym_w = UnicodeWidthStr::width(symbol) as u16;
+    let draw_x = center_x.saturating_sub(sym_w / 2);
+    frame.render_widget(
+        Paragraph::new(Line::from(Span::styled(
+            symbol,
+            Style::new().fg(colour).add_modifier(Modifier::BOLD),
+        ))),
+        Rect {
+            x: draw_x,
+            y: center_y,
+            width: sym_w.max(1),
+            height: 1,
+        },
+    );
+}
+
+fn draw_zen_dock(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
+    let Some(track) = app.status.track.as_ref() else {
+        return;
+    };
+    if area.height < 2 {
+        return;
+    }
+
+    let sep = theme.glyphs.separator;
+    let title = clean(&track.name);
+    let artist_names = track.artist_names();
+    let artists = clean(&artist_names);
+    let album = track
+        .album
+        .as_ref()
+        .map(|album| clean(&album.name))
+        .filter(|name| !name.is_empty());
+
+    let mut id_spans: Vec<Span<'static>> = Vec::new();
+    if app.status.liked {
+        id_spans.push(Span::styled(
+            format!("{} ", theme.glyphs.liked),
+            Style::new().fg(theme.hot).add_modifier(Modifier::BOLD),
+        ));
+    }
+
+    let max_id_w = usize::from(area.width.saturating_sub(4));
+    let ellipsis = theme.glyphs.ellipsis;
+    let mut used = if app.status.liked { 2 } else { 0 };
+    let title_budget = max_id_w.saturating_sub(used).max(8);
+    let title_fit = zen::truncate_cells(&title, title_budget, ellipsis);
+    used += UnicodeWidthStr::width(title_fit.as_str());
+    id_spans.push(Span::styled(
+        title_fit,
+        Style::new().fg(theme.text).add_modifier(Modifier::BOLD),
+    ));
+
+    if !artists.is_empty() && used + 6 < max_id_w {
+        let sep_text = format!(" {sep} ");
+        let rem = max_id_w.saturating_sub(used + UnicodeWidthStr::width(sep_text.as_str()));
+        let artist_fit = zen::truncate_cells(&artists, rem, ellipsis);
+        if !artist_fit.is_empty() {
+            used += UnicodeWidthStr::width(sep_text.as_str())
+                + UnicodeWidthStr::width(artist_fit.as_str());
+            id_spans.push(Span::styled(sep_text, Style::new().fg(theme.dim)));
+            id_spans.push(Span::styled(artist_fit, Style::new().fg(theme.muted)));
+        }
+    }
+
+    if let Some(album_name) = album
+        && area.width >= 96
+        && used + 8 < max_id_w
+    {
+        let sep_text = format!(" {sep} ");
+        let rem = max_id_w.saturating_sub(used + UnicodeWidthStr::width(sep_text.as_str()));
+        let album_fit = zen::truncate_cells(&album_name, rem, ellipsis);
+        if !album_fit.is_empty() {
+            id_spans.push(Span::styled(sep_text, Style::new().fg(theme.dim)));
+            id_spans.push(Span::styled(album_fit, Style::new().fg(theme.muted)));
+        }
+    }
+
+    let id_y = if area.height >= 3 { area.y + 1 } else { area.y };
+    let rail_y = id_y.saturating_add(1);
+
+    draw_centered_line(
+        frame,
+        Line::from(id_spans),
+        Rect {
+            x: area.x,
+            y: id_y,
+            width: area.width,
+            height: 1,
+        },
+    );
+
+    if rail_y < area.y.saturating_add(area.height) {
+        let duration = effective_duration(&app.status, track);
+        let clock_text = format!("  {} / {}", clock(app.status.position_ms), clock(duration));
+        let rail_cells = usize::from(area.width)
+            .saturating_sub(UnicodeWidthStr::width(clock_text.as_str()) + 8)
+            .clamp(12, 52);
+        let mut rail_spans = progress_spans_sized(app, duration, theme, rail_cells);
+        rail_spans.push(Span::styled(
+            format!("  {}", clock(app.status.position_ms)),
+            Style::new().fg(theme.accent_alt),
+        ));
+        rail_spans.push(Span::styled(" / ", Style::new().fg(theme.dim)));
+        rail_spans.push(Span::styled(clock(duration), Style::new().fg(theme.muted)));
+        draw_centered_line(
+            frame,
+            Line::from(rail_spans),
+            Rect {
+                x: area.x,
+                y: rail_y,
+                width: area.width,
+                height: 1,
+            },
+        );
+    }
+}
+
+fn draw_zen_narrow(
+    frame: &mut Frame,
+    app: &App,
+    theme: &Theme,
+    area: Rect,
+    show_header: bool,
+    show_footer: bool,
+) {
+    let header_h = u16::from(show_header);
+    let footer_h = u16::from(show_footer);
+    let [header_area, body, footer_area] = Layout::vertical([
+        Constraint::Length(header_h),
+        Constraint::Min(4),
+        Constraint::Length(footer_h),
+    ])
+    .areas(area);
+
+    if show_header {
+        draw_zen_header(frame, app, theme, header_area);
+    }
+    if app.status.track.is_none() {
+        draw_zen_empty(frame, theme, body);
+    } else {
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        // Compact symmetric horizontal waveform bar.
+        let bars = usize::from(body.width.saturating_sub(8)).clamp(12, 36);
+        let active_wave: &[f32] =
+            if app.status.status == PlaybackStatus::Playing && !theme.motion.is_reduced() {
+                &app.status.wave
+            } else {
+                &[]
+            };
+        let samples = zen::sample_polar_bands(active_wave, bars);
+        let wave_spans: Vec<Span<'static>> = samples
+            .into_iter()
+            .enumerate()
+            .map(|(idx, level)| {
+                let bucket = ((level * 7.0).round() as usize).min(7);
+                let colour = if active_wave.is_empty() {
+                    theme.dim
+                } else if idx < bars / 3 || idx >= (bars * 2) / 3 {
+                    theme.accent
+                } else {
+                    theme.accent_alt
+                };
+                Span::styled(theme.glyphs.wave[bucket], Style::new().fg(colour))
+            })
+            .collect();
+        lines.push(Line::from(wave_spans));
+
+        // Active lyric (if shown and loaded).
+        if app.zen.show_lyrics
+            && let Some(lyrics) = app.lyrics_state.ready()
+        {
+            let stacked = zen::layout_stacked_lyrics(
+                lyrics,
+                app.active_lyric_index(),
+                app.preferences.lyrics_translation,
+                usize::from(body.width.saturating_sub(4)),
+                2,
+                theme.glyphs.ascii,
+            );
+            for row in stacked {
+                let style = if row.is_active {
+                    Style::new().fg(theme.text).add_modifier(Modifier::BOLD)
+                } else if row.is_translation {
+                    Style::new().fg(theme.accent_alt)
+                } else {
+                    Style::new().fg(theme.muted)
+                };
+                lines.push(Line::from(Span::styled(row.text, style)));
+            }
+        }
+
+        if let Some(track) = app.status.track.as_ref() {
+            let duration = effective_duration(&app.status, track);
+            let title = zen::truncate_cells(
+                &clean(&track.name),
+                usize::from(body.width.saturating_sub(6)),
+                theme.glyphs.ellipsis,
+            );
+            lines.push(Line::from(vec![
+                Span::styled(
+                    format!("{} ", glyph(app.status.status, theme)),
+                    Style::new().fg(state_colour(app.status.status, theme)),
+                ),
+                Span::styled(
+                    title,
+                    Style::new().fg(theme.text).add_modifier(Modifier::BOLD),
+                ),
+            ]));
+            let mut rail = progress_spans_sized(app, duration, theme, 16);
+            rail.push(Span::styled(
+                format!(" {} / {}", clock(app.status.position_ms), clock(duration)),
+                Style::new().fg(theme.muted),
+            ));
+            lines.push(Line::from(rail));
+        }
+
+        let start_y = body
+            .y
+            .saturating_add(body.height.saturating_sub(lines.len() as u16) / 2);
+        for (idx, line) in lines.into_iter().enumerate() {
+            let y = start_y.saturating_add(idx as u16);
+            if y >= body.y.saturating_add(body.height) {
+                break;
+            }
+            draw_centered_line(
+                frame,
+                line,
+                Rect {
+                    x: body.x,
+                    y,
+                    width: body.width,
+                    height: 1,
+                },
+            );
+        }
+    }
+    if show_footer {
+        draw_footer(frame, app, theme, footer_area);
+    }
+}
+
+fn draw_zen_tiny(
+    frame: &mut Frame,
+    app: &App,
+    theme: &Theme,
+    area: Rect,
+    show_header: bool,
+    show_footer: bool,
+) {
+    let header_h = u16::from(show_header);
+    let footer_h = u16::from(show_footer && area.height >= 5);
+    let [header_area, body, footer_area] = Layout::vertical([
+        Constraint::Length(header_h),
+        Constraint::Min(2),
+        Constraint::Length(footer_h),
+    ])
+    .areas(area);
+
+    if show_header {
+        draw_zen_header(frame, app, theme, header_area);
+    }
+
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    if let Some(track) = app.status.track.as_ref() {
+        let duration = effective_duration(&app.status, track);
+        let title = zen::truncate_cells(
+            &clean(&track.name),
+            usize::from(body.width.saturating_sub(4)),
+            theme.glyphs.ellipsis,
+        );
+        lines.push(Line::from(vec![
+            Span::styled(
+                format!("{} ", glyph(app.status.status, theme)),
+                Style::new()
+                    .fg(state_colour(app.status.status, theme))
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                title,
+                Style::new().fg(theme.text).add_modifier(Modifier::BOLD),
+            ),
+        ]));
+        if app.zen.show_lyrics
+            && let Some(lyrics) = app.lyrics_state.ready()
+            && let Some(active) = app.active_lyric_index().and_then(|i| lyrics.lines.get(i))
+        {
+            let lyric = zen::truncate_cells(
+                &active.text,
+                usize::from(body.width.saturating_sub(2)),
+                theme.glyphs.ellipsis,
+            );
+            lines.push(Line::from(Span::styled(
+                lyric,
+                Style::new().fg(theme.accent),
+            )));
+        }
+        lines.push(Line::from(Span::styled(
+            format!("{} / {}", clock(app.status.position_ms), clock(duration)),
+            Style::new().fg(theme.muted),
+        )));
+    } else {
+        lines.push(Line::from(Span::styled(
+            "// ZEN",
+            Style::new().fg(theme.panel).add_modifier(Modifier::BOLD),
+        )));
+        lines.push(Line::from(Span::styled(
+            "nothing playing",
+            Style::new().fg(theme.muted),
+        )));
+    }
+
+    let start_y = body
+        .y
+        .saturating_add(body.height.saturating_sub(lines.len() as u16) / 2);
+    for (idx, line) in lines.into_iter().enumerate() {
+        let y = start_y.saturating_add(idx as u16);
+        if y >= body.y.saturating_add(body.height) {
+            break;
+        }
+        draw_centered_line(
+            frame,
+            line,
+            Rect {
+                x: body.x,
+                y,
+                width: body.width,
+                height: 1,
+            },
+        );
+    }
+
+    if footer_h > 0 {
+        draw_footer(frame, app, theme, footer_area);
+    }
+}
+
+fn draw_zen_empty(frame: &mut Frame, theme: &Theme, area: Rect) {
+    let play = theme.glyphs.playing;
+    let lines = [
+        Line::from(Span::styled(
+            "// ZEN",
+            Style::new().fg(theme.panel).add_modifier(Modifier::BOLD),
+        )),
+        Line::from(Span::styled(
+            "nothing playing",
+            Style::new().fg(theme.muted),
+        )),
+        Line::from(vec![
+            Span::styled(format!("{play} "), Style::new().fg(theme.accent)),
+            Span::styled("space ", Style::new().fg(theme.text)),
+            Span::styled("resume queue", Style::new().fg(theme.muted)),
+        ]),
+        Line::from(vec![
+            Span::styled(format!("{play} "), Style::new().fg(theme.accent)),
+            Span::styled("esc ", Style::new().fg(theme.text)),
+            Span::styled("return to library", Style::new().fg(theme.muted)),
+        ]),
+    ];
+    let start_y = area
+        .y
+        .saturating_add(area.height.saturating_sub(lines.len() as u16) / 2);
+    for (idx, line) in lines.into_iter().enumerate() {
+        let y = start_y.saturating_add(idx as u16);
+        if y >= area.y.saturating_add(area.height) {
+            break;
+        }
+        draw_centered_line(
+            frame,
+            line,
+            Rect {
+                x: area.x,
+                y,
+                width: area.width,
+                height: 1,
+            },
+        );
+    }
+}
+
+fn draw_centered_line(frame: &mut Frame, line: Line<'_>, area: Rect) {
+    if area.width == 0 || area.height == 0 {
+        return;
+    }
+    let width: usize = line
+        .spans
+        .iter()
+        .map(|span| UnicodeWidthStr::width(span.content.as_ref()))
+        .sum();
+    let pad = usize::from(area.width).saturating_sub(width) / 2;
+    let x = area.x.saturating_add(pad as u16);
+    let avail = area.x.saturating_add(area.width).saturating_sub(x);
+    frame.render_widget(
+        Paragraph::new(line),
+        Rect {
+            x,
+            y: area.y,
+            width: avail,
+            height: 1,
+        },
+    );
 }
 
 #[cfg(test)]
@@ -5488,5 +6420,134 @@ mod tests {
             );
             assert!(screen.contains("TRANSLATION"), "width {width}: {screen}");
         }
+    }
+
+    #[test]
+    fn zen_mode_renders_arc_lyrics_and_braille_disc_at_120x30_and_160x40() {
+        let mut app = App::new();
+        app.status = lekima_domain::PlaybackState {
+            status: PlaybackStatus::Playing,
+            track: Some(track("Bohemian Rhapsody")),
+            position_ms: 5_500,
+            volume: 0.75,
+            liked: true,
+            wave: vec![0.4, 0.85, 0.7, 0.5, 0.6, 0.9, 0.4, 0.3, 0.5, 0.7],
+            ..lekima_domain::PlaybackState::default()
+        };
+        app.enter_zen();
+        app.lyrics_state = crate::app::LyricsState::Ready {
+            track: 1.into(),
+            lyrics: lekima_domain::parse_lrc_with_translation(
+                "[00:01.00]Mama, just killed a man\n[00:05.00]Mama, life had just begun\n[00:10.00]But now I've gone and thrown it all away",
+                Some("[00:05.00]妈妈，我的人生才刚刚开始"),
+            ),
+        };
+        app.preferences.lyrics_translation = true;
+
+        for (w, h) in [(120, 30), (160, 40)] {
+            let screen = render(&mut app, w, h);
+            assert!(screen.contains("// ZEN"), "{w}x{h}: {screen}");
+            assert!(screen.contains("DISC"), "{w}x{h}: {screen}");
+            assert!(
+                screen.contains("Mama, life had just begun"),
+                "{w}x{h}: {screen}"
+            );
+            assert!(
+                screen.replace(' ', "").contains("妈妈，我的人生才刚刚开始"),
+                "{w}x{h}: {screen}"
+            );
+            assert!(screen.contains("Bohemian Rhapsody"), "{w}x{h}: {screen}");
+            assert!(screen.contains("[ZEN]"), "{w}x{h}: {screen}");
+            assert!(
+                screen
+                    .chars()
+                    .any(|ch| ('\u{2800}'..='\u{28FF}').contains(&ch)),
+                "{w}x{h} should draw Braille platter/spectrum"
+            );
+        }
+    }
+
+    #[test]
+    fn zen_mode_degrades_across_all_breakpoints_without_panicking() {
+        let mut app = App::new();
+        app.status = lekima_domain::PlaybackState {
+            status: PlaybackStatus::Playing,
+            track: Some(track("Teardrop")),
+            position_ms: 2_000,
+            wave: vec![0.6; 20],
+            ..lekima_domain::PlaybackState::default()
+        };
+        app.enter_zen();
+        app.lyrics_state = crate::app::LyricsState::Ready {
+            track: 1.into(),
+            lyrics: lekima_domain::parse_lrc("[00:01.00]Love, love is a verb"),
+        };
+
+        for (w, h) in [(80, 24), (48, 14), (32, 7), (24, 5), (18, 3)] {
+            let screen = render(&mut app, w, h);
+            if w >= 24 && h >= 4 {
+                assert!(screen.contains("Teardrop"), "{w}x{h}: {screen}");
+            } else {
+                assert!(screen.contains("LEKIMA"), "{w}x{h}: {screen}");
+            }
+        }
+    }
+
+    #[test]
+    fn zen_mode_ascii_never_emits_unicode_and_light_mono_reduced_render() {
+        let mut app = App::new();
+        app.status = lekima_domain::PlaybackState {
+            status: PlaybackStatus::Playing,
+            track: Some(track("Mota")),
+            position_ms: 2_000,
+            wave: vec![0.8; 20],
+            ..lekima_domain::PlaybackState::default()
+        };
+        app.enter_zen();
+        app.lyrics_state = crate::app::LyricsState::Ready {
+            track: 1.into(),
+            lyrics: lekima_domain::parse_lrc("[00:01.00]Instrumental echo"),
+        };
+
+        let ascii_theme = Theme::resolve_with("cyber", "ascii", "compact", None, false, false);
+        for style in [
+            crate::zen::ZenStyle::Disc,
+            crate::zen::ZenStyle::Ring,
+            crate::zen::ZenStyle::Orbit,
+        ] {
+            app.zen.style = style;
+            let screen = render_with(&mut app, 120, 30, ascii_theme);
+            assert!(
+                screen.chars().all(|ch| ch.is_ascii() || ch == '\n'),
+                "ASCII Zen ({style:?}) emitted non-ASCII: {screen}"
+            );
+        }
+
+        for name in [
+            "solarized-light",
+            "catppuccin-latte",
+            "rose-pine-dawn",
+            "mono",
+        ] {
+            let theme = Theme::resolve_with(name, "unicode", "compact", None, false, false)
+                .with_motion("reduced");
+            let screen = render_with(&mut app, 100, 24, theme);
+            assert!(screen.contains("Mota"), "{name}: {screen}");
+        }
+    }
+
+    #[test]
+    fn zen_mode_empty_and_settings_overlay_render_cleanly() {
+        let mut app = App::new();
+        app.enter_zen();
+        let empty = render(&mut app, 100, 24);
+        assert!(empty.contains("nothing playing"), "{empty}");
+        assert!(empty.contains("return to library"), "{empty}");
+
+        // Settings overlay renders over Zen Mode backdrop.
+        app.handle_key(KeyEvent::new(KeyCode::Char('S'), KeyModifiers::NONE));
+        let with_settings = render(&mut app, 100, 24);
+        assert!(with_settings.contains("THEME"), "{with_settings}");
+        assert!(with_settings.contains("// ZEN"), "{with_settings}");
     }
 }

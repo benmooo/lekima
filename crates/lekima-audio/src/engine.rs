@@ -770,14 +770,44 @@ fn open_device_resolved(
     let host = cpal::default_host();
     match name {
         None => {
-            let resolved = host
+            let default_label = host
                 .default_output_device()
-                .and_then(|device| device_label(&device))
-                .ok_or_else(|| DomainError::Playback("no audio output device".to_owned()))?;
-            let sink = DeviceSinkBuilder::open_default_sink().map_err(|error| {
-                DomainError::Playback(format!("no audio output device: {error}"))
-            })?;
-            Ok((sink, resolved))
+                .and_then(|device| device_label(&device));
+            match DeviceSinkBuilder::open_default_sink() {
+                Ok(sink) => {
+                    let resolved = default_label.unwrap_or_else(|| "default".to_owned());
+                    Ok((sink, resolved))
+                }
+                Err(default_err) => {
+                    // Bluetooth devices (e.g. AirPods in standby / Find My) can
+                    // be listed as the OS default while CoreAudio refuses to
+                    // open a stream. Fall back to the first openable output.
+                    if let Ok(devices) = host.output_devices() {
+                        for device in devices {
+                            let Some(label) = device_label(&device) else {
+                                continue;
+                            };
+                            if default_label.as_deref() == Some(label.as_str()) {
+                                continue;
+                            }
+                            if let Ok(sink) = DeviceSinkBuilder::from_device(device)
+                                .and_then(DeviceSinkBuilder::open_stream)
+                            {
+                                tracing::warn!(
+                                    failed_default = default_label.as_deref().unwrap_or("default"),
+                                    fallback = %label,
+                                    error = %default_err,
+                                    "default output device failed to open; using fallback device"
+                                );
+                                return Ok((sink, label));
+                            }
+                        }
+                    }
+                    Err(DomainError::Playback(format!(
+                        "no audio output device: {default_err}"
+                    )))
+                }
+            }
         }
         Some(target) => {
             let device = host
@@ -873,6 +903,8 @@ struct AudioState {
     player: Option<Player>,
     configured_device: Option<String>,
     active_device: Option<String>,
+    /// OS default device that failed to open; skipped until the OS default changes.
+    failed_default: Option<String>,
     current_source: Option<ActiveSource>,
     pending_source: Option<ActiveSource>,
     paused: bool,
@@ -988,10 +1020,22 @@ impl AudioState {
         let default_name = host
             .default_output_device()
             .and_then(|device| device_label(&device));
+        if self.failed_default.as_deref() != default_name.as_deref() {
+            self.failed_default = None;
+        }
         match (&self.active_device, default_name) {
-            (Some(current), Some(new_default)) if current != &new_default => {
-                if let Ok(resolved) = self.reopen_on(None, None, shared) {
-                    shared.push_device_event(AudioDeviceEvent::Changed { device: resolved });
+            (Some(current), Some(new_default))
+                if current != &new_default
+                    && self.failed_default.as_deref() != Some(new_default.as_str()) =>
+            {
+                match self.reopen_on(Some(&new_default), None, shared) {
+                    Ok(resolved) => {
+                        self.failed_default = None;
+                        shared.push_device_event(AudioDeviceEvent::Changed { device: resolved });
+                    }
+                    Err(_) => {
+                        self.failed_default = Some(new_default);
+                    }
                 }
             }
             (Some(current), None) => {
@@ -1003,9 +1047,19 @@ impl AudioState {
                     paused: true,
                 });
             }
-            (None, Some(_)) => {
-                if let Ok(resolved) = self.reopen_on(None, Some(true), shared) {
-                    shared.push_device_event(AudioDeviceEvent::Changed { device: resolved });
+            (None, Some(new_default))
+                if self.failed_default.as_deref() != Some(new_default.as_str()) =>
+            {
+                match self.reopen_on(None, Some(true), shared) {
+                    Ok(resolved) => {
+                        if resolved != new_default {
+                            self.failed_default = Some(new_default);
+                        }
+                        shared.push_device_event(AudioDeviceEvent::Changed { device: resolved });
+                    }
+                    Err(_) => {
+                        self.failed_default = Some(new_default);
+                    }
                 }
             }
             _ => {}
@@ -1031,11 +1085,21 @@ fn audio_thread(
     shared.set_output_device(Some(resolved_name.clone()));
     let _ = ready.send(Ok(()));
 
+    let os_default = cpal::default_host()
+        .default_output_device()
+        .and_then(|device| device_label(&device));
+    let failed_default = if device_name.is_none() && os_default.as_deref() != Some(&resolved_name) {
+        os_default
+    } else {
+        None
+    };
+
     let mut state = AudioState {
         device: Some(sink),
         player: Some(initial_player),
         configured_device: device_name,
         active_device: Some(resolved_name),
+        failed_default,
         current_source: None,
         pending_source: None,
         paused: false,

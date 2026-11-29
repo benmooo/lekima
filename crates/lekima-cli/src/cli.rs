@@ -38,7 +38,11 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum TopCommand {
     /// Open the interactive player.
-    Tui,
+    Tui {
+        /// Launch directly into Zen Mode (reactive circular spectrum and radiating lyrics).
+        #[arg(long)]
+        zen: bool,
+    },
 
     /// Serve a control API for phones and other devices.
     Serve {
@@ -311,6 +315,10 @@ pub enum TopCommand {
         /// Translated lyrics under the original: `on` or `off`.
         #[arg(long, alias = "lyrics-translation", value_name = "on|off")]
         translation: Option<String>,
+
+        /// Zen Mode visualiser style: `disc`, `ring` or `orbit`.
+        #[arg(long, value_name = "STYLE")]
+        zen_style: Option<String>,
     },
 
     /// Run an MCP (Model Context Protocol) server over stdio.

@@ -81,6 +81,8 @@ pub struct UiConfig {
     pub lyrics_offset_ms: i64,
     /// Show translated lyrics under the original when available.
     pub lyrics_translation: bool,
+    /// Visualiser style inside Zen Mode (`disc`, `ring` or `orbit`).
+    pub zen_style: String,
     /// `true` keeps the terminal contents when the TUI exits.
     pub alternate_screen: bool,
     pub show_help_on_start: bool,
@@ -95,6 +97,7 @@ impl Default for UiConfig {
             motion: "auto".to_owned(),
             lyrics_offset_ms: 0,
             lyrics_translation: false,
+            zen_style: "disc".to_owned(),
             alternate_screen: true,
             show_help_on_start: false,
         }
@@ -290,6 +293,7 @@ pub fn save_quality(path: &Path, quality: &str) -> Result<(), PathError> {
 /// # Errors
 ///
 /// Returns [`PathError`] when the file cannot be read, parsed or written.
+#[allow(clippy::too_many_arguments)]
 pub fn save_ui(
     path: &Path,
     theme: &str,
@@ -298,6 +302,7 @@ pub fn save_ui(
     motion: &str,
     lyrics_offset_ms: i64,
     lyrics_translation: bool,
+    zen_style: &str,
 ) -> Result<(), PathError> {
     let mut root: toml::Value = match std::fs::read_to_string(path) {
         Ok(raw) => toml::from_str(&raw).map_err(|source| PathError::Parse {
@@ -337,6 +342,10 @@ pub fn save_ui(
     ui.insert(
         "lyrics_translation".to_owned(),
         toml::Value::Boolean(lyrics_translation),
+    );
+    ui.insert(
+        "zen_style".to_owned(),
+        toml::Value::String(zen_style.to_owned()),
     );
 
     let encoded = toml::to_string_pretty(&root).map_err(|source| PathError::Serialize {
@@ -445,7 +454,17 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");
         std::fs::write(&path, "[playback]\nvolume = 0.25\n").unwrap();
-        save_ui(&path, "amber", "ascii", "comfortable", "reduced", 500, true).unwrap();
+        save_ui(
+            &path,
+            "amber",
+            "ascii",
+            "comfortable",
+            "reduced",
+            500,
+            true,
+            "ring",
+        )
+        .unwrap();
         let config = super::load(&path).unwrap();
         assert_eq!(config.ui.theme, "amber");
         assert_eq!(config.ui.glyphs, "ascii");
@@ -453,6 +472,7 @@ mod tests {
         assert_eq!(config.ui.motion, "reduced");
         assert_eq!(config.ui.lyrics_offset_ms, 500);
         assert!(config.ui.lyrics_translation);
+        assert_eq!(config.ui.zen_style, "ring");
         assert!((config.playback.volume - 0.25).abs() < f32::EPSILON);
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -9,9 +9,11 @@ pub mod app;
 pub mod keymap;
 pub mod theme;
 pub mod ui;
+pub mod zen;
 
 pub use app::UiPreferences;
 pub use theme::{Density, Glyphs, THEMES, Theme};
+pub use zen::{ZEN_STYLES, ZenStyle};
 
 use std::path::{Path, PathBuf};
 
@@ -38,10 +40,14 @@ pub async fn run(
     socket: PathBuf,
     preferences: UiPreferences,
     devices: Vec<String>,
+    start_zen: bool,
 ) -> Result<Option<UiPreferences>, TuiError> {
     let mut app = App::new();
     app.set_preferences(preferences);
     app.set_devices(devices);
+    if start_zen {
+        app.enter_zen();
+    }
     let mut theme = app.theme();
 
     let mut terminal = ratatui::init();
@@ -137,7 +143,7 @@ async fn event_loop(
                     .message
                     .as_ref()
                     .is_some_and(|message| message.is_visible(app.frame));
-                app.tick();
+                app.tick_with_motion(theme.motion.is_reduced());
                 let visible_after = app
                     .message
                     .as_ref()
@@ -201,7 +207,14 @@ fn status_fingerprint(app: &App) -> String {
             .as_ref()
             .map(|message| (message.created, message.error)),
     );
-    format!("{playback:?}|{surfaces:?}")
+    let zen = (
+        app.mode,
+        app.zen.style,
+        app.zen.show_lyrics,
+        app.zen.show_chrome,
+        app.active_lyric_index(),
+    );
+    format!("{playback:?}|{surfaces:?}|{zen:?}")
 }
 
 /// Returns `true` when the TUI should exit.

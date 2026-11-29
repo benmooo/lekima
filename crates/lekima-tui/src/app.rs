@@ -12,6 +12,8 @@ use lekima_domain::{
 };
 use lekima_ipc::{Command, ErrorCode, IpcError, PlayTarget, Reply};
 
+use crate::zen::{ZenState, ZenStyle};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Normal,
@@ -23,6 +25,7 @@ pub enum Mode {
     Comments,
     History,
     Playlists,
+    Zen,
 }
 
 /// Persisted UI choices.
@@ -36,6 +39,8 @@ pub struct UiPreferences {
     /// Starting lyrics offset; `[`/`]` adjust it for the session.
     pub lyrics_offset_ms: i64,
     pub lyrics_translation: bool,
+    /// Visualiser style inside Zen Mode (`disc`, `ring`, `orbit`).
+    pub zen_style: String,
 }
 
 impl Default for UiPreferences {
@@ -47,6 +52,7 @@ impl Default for UiPreferences {
             motion: "auto".to_owned(),
             lyrics_offset_ms: 0,
             lyrics_translation: false,
+            zen_style: ZenStyle::default().as_str().to_owned(),
         }
     }
 }
@@ -360,6 +366,10 @@ pub struct App {
     playlist_sync: bool,
     /// Mode to return to after a prompt that belongs to a pane.
     prompt_return: Option<Mode>,
+    /// Mode to return to after closing a modal overlay (`Help` / `Settings`).
+    overlay_return: Option<Mode>,
+    /// Zen Mode visualiser and radiating-lyrics state.
+    pub zen: ZenState,
     /// Finished plays, newest first, as returned by the daemon.
     pub plays: Vec<lekima_domain::PlayRecord>,
     pub plays_selection: usize,
@@ -439,6 +449,8 @@ impl Default for App {
             hooks: Vec::new(),
             playlist_sync: false,
             prompt_return: None,
+            overlay_return: None,
+            zen: ZenState::default(),
             plays: Vec::new(),
             plays_selection: 0,
             plays_loading: false,
@@ -610,7 +622,50 @@ impl App {
 
     pub fn set_preferences(&mut self, preferences: UiPreferences) {
         self.lyrics_offset_ms = preferences.lyrics_offset_ms;
+        self.zen.style = ZenStyle::from_name(&preferences.zen_style);
         self.preferences = preferences;
+    }
+
+    /// True when Zen Mode is the active screen or sits directly behind a modal overlay/prompt.
+    #[must_use]
+    pub fn is_zen_backdrop(&self) -> bool {
+        self.mode == Mode::Zen
+            || (matches!(self.mode, Mode::Help | Mode::Settings)
+                && self.overlay_return == Some(Mode::Zen))
+            || (self.mode == Mode::Command && self.prompt_return == Some(Mode::Zen))
+    }
+
+    /// Current active lyric index accounting for `lyrics_offset_ms`, when lyrics are loaded.
+    #[must_use]
+    pub fn active_lyric_index(&self) -> Option<usize> {
+        let lyrics = self.lyrics_state.ready()?;
+        let position = (i64::try_from(self.status.position_ms).unwrap_or(0) + self.lyrics_offset_ms)
+            .max(0) as u64;
+        lyrics.active_index(position)
+    }
+
+    /// Enters Zen Mode and ensures lyrics are loaded for the current track if enabled.
+    pub fn enter_zen(&mut self) -> Action {
+        self.mode = Mode::Zen;
+        self.overlay_return = None;
+        self.zen.last_lyric_index = self.active_lyric_index();
+        self.zen.pulse_frames = 0;
+        self.ensure_zen_lyrics()
+    }
+
+    fn ensure_zen_lyrics(&mut self) -> Action {
+        if !self.zen.show_lyrics {
+            return Action::None;
+        }
+        let Some(track) = self.status.track.as_ref() else {
+            return Action::None;
+        };
+        let id = track.id;
+        if self.lyrics_state.track() == Some(id) {
+            return Action::None;
+        }
+        self.lyrics_state = LyricsState::Loading { track: id };
+        Action::Call(Command::Lyrics { id: Some(id) })
     }
 
     pub fn set_devices(&mut self, devices: Vec<String>) {
@@ -663,7 +718,7 @@ impl App {
     fn handle_settings_key(&mut self, key: KeyEvent) -> Action {
         match key.code {
             KeyCode::Esc | KeyCode::Char('S') => {
-                self.mode = Mode::Normal;
+                self.mode = self.overlay_return.take().unwrap_or(Mode::Normal);
                 Action::None
             }
             KeyCode::Char('j') | KeyCode::Down => {
@@ -685,7 +740,17 @@ impl App {
 
     /// Advances animation state; called on every UI tick.
     pub fn tick(&mut self) {
+        self.tick_with_motion(false);
+    }
+
+    /// Advances animation state while respecting the effective motion policy.
+    pub fn tick_with_motion(&mut self, reduced_motion: bool) {
         self.frame = self.frame.wrapping_add(1);
+        if self.is_zen_backdrop() {
+            let active = self.active_lyric_index();
+            self.zen
+                .advance_tick(self.status.status, reduced_motion, active);
+        }
     }
 
     #[must_use]
@@ -754,7 +819,7 @@ impl App {
             Mode::Help => {
                 match key.code {
                     KeyCode::Esc | KeyCode::Char('q' | '?') => {
-                        self.mode = Mode::Normal;
+                        self.mode = self.overlay_return.take().unwrap_or(Mode::Normal);
                     }
                     KeyCode::Char('j') | KeyCode::Down => {
                         self.help_scroll = (self.help_scroll + 1).min(self.help_max_scroll);
@@ -784,6 +849,7 @@ impl App {
             Mode::Comments => self.handle_comments_key(key),
             Mode::History => self.handle_history_key(key),
             Mode::Playlists => self.handle_playlists_key(key),
+            Mode::Zen => self.handle_zen_key(key),
             Mode::Search | Mode::Command => self.handle_prompt_key(key),
             Mode::Settings => self.handle_settings_key(key),
             Mode::Normal => self.handle_normal_key(key),
@@ -1131,6 +1197,9 @@ impl App {
                 }
             }
             "help" => {
+                if self.mode == Mode::Zen {
+                    self.overlay_return = Some(Mode::Zen);
+                }
                 self.mode = Mode::Help;
                 Action::None
             }
@@ -1150,9 +1219,29 @@ impl App {
                 Action::UiChanged
             }
             "ui" | "settings" => {
+                if self.mode == Mode::Zen {
+                    self.overlay_return = Some(Mode::Zen);
+                }
                 self.mode = Mode::Settings;
                 self.settings_selection = 0;
                 Action::None
+            }
+            "zen" => {
+                let target = rest.trim();
+                if !target.is_empty() {
+                    if let Some(canonical) = ZenStyle::canonical_name(target) {
+                        self.zen.style = ZenStyle::from_name(canonical);
+                        self.preferences.zen_style = canonical.to_owned();
+                        self.settings_dirty = true;
+                    } else {
+                        self.notify(
+                            format!("unknown zen style: {target} (choose disc, ring, orbit)"),
+                            true,
+                        );
+                        return Action::None;
+                    }
+                }
+                self.enter_zen()
             }
             "login" => {
                 self.notify("run `lekima login --qr` in a shell", false);
@@ -1559,6 +1648,7 @@ impl App {
             KeyCode::Char('L') => self.toggle_lyrics(),
             KeyCode::Char('C') => self.toggle_comments(),
             KeyCode::Char('H') => self.toggle_history(),
+            KeyCode::Char('Z') => self.enter_zen(),
             KeyCode::Char('[') => {
                 if self.lyrics_open {
                     self.lyrics_offset_ms -= 250;
@@ -1887,6 +1977,101 @@ impl App {
         self.lyrics_open = true;
         self.lyrics_state = LyricsState::Loading { track: id };
         Action::Call(Command::Lyrics { id: Some(id) })
+    }
+
+    fn handle_zen_key(&mut self, key: KeyEvent) -> Action {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        match key.code {
+            KeyCode::Char('c') if ctrl => Action::Quit,
+            KeyCode::Esc | KeyCode::Char('Z' | 'q') => {
+                self.mode = Mode::Normal;
+                self.overlay_return = None;
+                Action::None
+            }
+            KeyCode::Char('v') => {
+                self.zen.style = self.zen.style.next();
+                self.preferences.zen_style = self.zen.style.as_str().to_owned();
+                self.settings_dirty = true;
+                Action::UiChanged
+            }
+            KeyCode::Char('L') => {
+                self.zen.show_lyrics = !self.zen.show_lyrics;
+                if self.zen.show_lyrics {
+                    self.ensure_zen_lyrics()
+                } else {
+                    Action::None
+                }
+            }
+            KeyCode::Char('i') => {
+                self.zen.show_chrome = !self.zen.show_chrome;
+                Action::None
+            }
+            KeyCode::Char('t') => {
+                self.preferences.lyrics_translation = !self.preferences.lyrics_translation;
+                self.settings_dirty = true;
+                Action::UiChanged
+            }
+            KeyCode::Char('[') => {
+                self.lyrics_offset_ms -= 250;
+                Action::None
+            }
+            KeyCode::Char(']') => {
+                self.lyrics_offset_ms += 250;
+                Action::None
+            }
+            KeyCode::Char('S') => {
+                self.overlay_return = Some(Mode::Zen);
+                self.mode = Mode::Settings;
+                self.settings_selection = 0;
+                Action::None
+            }
+            KeyCode::Char('?') => {
+                self.overlay_return = Some(Mode::Zen);
+                self.mode = Mode::Help;
+                self.help_scroll = 0;
+                Action::None
+            }
+            KeyCode::Char(':') => {
+                self.prompt_return = Some(Mode::Zen);
+                self.mode = Mode::Command;
+                self.input.clear();
+                self.cursor = 0;
+                self.history_cursor = None;
+                Action::None
+            }
+            KeyCode::Char('R') => Action::SpawnDaemon,
+            KeyCode::Char(' ') => Action::Call(Command::Toggle),
+            KeyCode::Char('n') => Action::Call(Command::Next),
+            KeyCode::Char('p') => Action::Call(Command::Prev),
+            KeyCode::Char('m') => Action::Call(Command::ToggleMute),
+            KeyCode::Char('r') => Action::Call(Command::CycleRepeat),
+            KeyCode::Char('s') => Action::Call(Command::SetShuffle {
+                enabled: !self.status.shuffle,
+            }),
+            KeyCode::Char('f') => {
+                let Some(track) = self.status.track.as_ref() else {
+                    self.notify("nothing to like", true);
+                    return Action::None;
+                };
+                Action::Call(Command::Like {
+                    id: Some(track.id),
+                    liked: !self.status.liked,
+                })
+            }
+            KeyCode::Char('+') | KeyCode::Char('=') => Action::Call(Command::SetVolume {
+                level: (self.status.volume + 0.05).min(1.0),
+            }),
+            KeyCode::Char('-') => Action::Call(Command::SetVolume {
+                level: (self.status.volume - 0.05).max(0.0),
+            }),
+            KeyCode::Char('l') | KeyCode::Right => Action::Call(Command::Seek {
+                position_ms: self.status.position_ms.saturating_add(10_000),
+            }),
+            KeyCode::Char('h') | KeyCode::Left => Action::Call(Command::Seek {
+                position_ms: self.status.position_ms.saturating_sub(10_000),
+            }),
+            _ => Action::None,
+        }
     }
 
     fn toggle_comments(&mut self) -> Action {
@@ -2394,7 +2579,9 @@ impl App {
                                     }
                                 }
                             }
-                            if self.lyrics_open {
+                            let wants_lyrics = self.lyrics_open
+                                || (self.is_zen_backdrop() && self.zen.show_lyrics);
+                            if wants_lyrics {
                                 match current {
                                     Some(id) => {
                                         self.lyrics_state = LyricsState::Loading { track: id };
@@ -4363,5 +4550,154 @@ mod history_tests {
             app.message.as_ref().map(|m| (m.text.as_str(), m.error)),
             Some(("output device lost; playback paused", true))
         );
+    }
+
+    fn zen_track(id: u64) -> lekima_domain::Track {
+        lekima_domain::Track {
+            id: id.into(),
+            name: format!("Track {id}"),
+            artists: vec![lekima_domain::Artist {
+                id: 1.into(),
+                name: "Artist".to_owned(),
+            }],
+            album: None,
+            duration_ms: 180_000,
+        }
+    }
+
+    #[test]
+    fn zen_mode_uses_strictly_uppercase_z_and_restores_normal_state() {
+        let mut app = App::new();
+        app.status.track = Some(zen_track(42));
+        app.lyrics_open = false;
+
+        // Lowercase `z` stays unbound in Normal mode.
+        assert!(matches!(
+            app.handle_key(key(KeyCode::Char('z'))),
+            Action::None
+        ));
+        assert_eq!(app.mode, Mode::Normal);
+
+        // Uppercase `Z` enters Zen Mode and auto-fetches lyrics.
+        let action = app.handle_key(key(KeyCode::Char('Z')));
+        assert_eq!(app.mode, Mode::Zen);
+        assert!(matches!(
+            action,
+            Action::Call(Command::Lyrics { id: Some(id) }) if id == 42.into()
+        ));
+
+        // `v` cycles visualiser style and marks preferences dirty.
+        assert_eq!(app.zen.style, crate::zen::ZenStyle::Disc);
+        assert!(matches!(
+            app.handle_key(key(KeyCode::Char('v'))),
+            Action::UiChanged
+        ));
+        assert_eq!(app.zen.style, crate::zen::ZenStyle::Ring);
+        assert_eq!(app.preferences.zen_style, "ring");
+        assert!(app.changed_preferences().is_some());
+
+        // `L` toggles Zen lyrics without altering Normal mode's `lyrics_open`.
+        app.handle_key(key(KeyCode::Char('L')));
+        assert!(!app.zen.show_lyrics);
+        assert!(!app.lyrics_open);
+
+        // `i` toggles whisper chrome.
+        app.handle_key(key(KeyCode::Char('i')));
+        assert!(!app.zen.show_chrome);
+
+        // `Esc` returns to Normal without changing `lyrics_open`.
+        app.handle_key(key(KeyCode::Esc));
+        assert_eq!(app.mode, Mode::Normal);
+        assert!(!app.lyrics_open);
+    }
+
+    #[test]
+    fn zen_mode_overlays_and_command_bar_return_to_zen() {
+        let mut app = App::new();
+        app.enter_zen();
+        assert_eq!(app.mode, Mode::Zen);
+
+        // Settings overlay returns to Zen and keeps Zen as backdrop.
+        app.handle_key(key(KeyCode::Char('S')));
+        assert_eq!(app.mode, Mode::Settings);
+        assert!(app.is_zen_backdrop());
+        app.handle_key(key(KeyCode::Esc));
+        assert_eq!(app.mode, Mode::Zen);
+
+        // Help overlay returns to Zen.
+        app.handle_key(key(KeyCode::Char('?')));
+        assert_eq!(app.mode, Mode::Help);
+        assert!(app.is_zen_backdrop());
+        app.handle_key(key(KeyCode::Char('q')));
+        assert_eq!(app.mode, Mode::Zen);
+
+        // Command bar returns to Zen on Esc and after running `:theme`.
+        app.handle_key(key(KeyCode::Char(':')));
+        assert_eq!(app.mode, Mode::Command);
+        assert!(app.is_zen_backdrop());
+        for ch in "theme nord".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        assert!(matches!(
+            app.handle_key(key(KeyCode::Enter)),
+            Action::UiChanged
+        ));
+        assert_eq!(app.mode, Mode::Zen);
+        assert_eq!(app.preferences.theme, "nord");
+    }
+
+    #[test]
+    fn zen_mode_refetches_lyrics_on_track_change_and_rejects_stale_replies() {
+        use lekima_domain::PlaybackState;
+
+        let mut app = App::new();
+        app.enter_zen();
+        let first = PlaybackState {
+            status: lekima_domain::PlaybackStatus::Playing,
+            track: Some(zen_track(1)),
+            revision: 1,
+            ..PlaybackState::default()
+        };
+        let follow = app.apply(Ok(lekima_ipc::Reply::Status { state: first }));
+        assert!(matches!(
+            follow,
+            Action::Call(Command::Lyrics { id: Some(id) }) if id == 1.into()
+        ));
+
+        // Skip to track 2 before track 1's lyrics arrive.
+        let second = PlaybackState {
+            status: lekima_domain::PlaybackStatus::Playing,
+            track: Some(zen_track(2)),
+            revision: 2,
+            ..PlaybackState::default()
+        };
+        let follow2 = app.apply(Ok(lekima_ipc::Reply::Status { state: second }));
+        assert!(matches!(
+            follow2,
+            Action::Call(Command::Lyrics { id: Some(id) }) if id == 2.into()
+        ));
+
+        // Stale lyrics reply for track 1 is ignored.
+        app.apply(Ok(lekima_ipc::Reply::Lyrics {
+            id: 1.into(),
+            lyrics: lekima_domain::parse_lrc("[00:01.00]stale"),
+        }));
+        assert!(matches!(
+            app.lyrics_state,
+            crate::app::LyricsState::Loading { track } if track == 2.into()
+        ));
+    }
+
+    #[test]
+    fn colon_zen_command_enters_zen_with_optional_style() {
+        let mut app = App::new();
+        app.handle_key(key(KeyCode::Char(':')));
+        for ch in "zen orbit".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        app.handle_key(key(KeyCode::Enter));
+        assert_eq!(app.mode, Mode::Zen);
+        assert_eq!(app.zen.style, crate::zen::ZenStyle::Orbit);
+        assert_eq!(app.preferences.zen_style, "orbit");
     }
 }

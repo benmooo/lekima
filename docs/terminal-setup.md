@@ -151,6 +151,12 @@ directly. All themes keep the terminal background untouched.
 | `solarized` | `#B58900` | `#2AA198` | `#DC322F` |
 | `tokyonight` | `#9ECE6A` | `#7AA2F7` | `#F7768E` |
 | `catppuccin` | `#A6E3A1` | `#89B4FA` | `#F38BA8` |
+| `light` | `#00796B` | `#1565C0` | `#C2185B` |
+| `solarized-light` | `#218A82` | `#1869A6` | `#C42A27` |
+| `catppuccin-latte` | `#389424` | `#1A5DE0` | `#D20F39` |
+| `gruvbox-light` | `#79740E` | `#076678` | `#9D0006` |
+| `tokyonight-day` | `#587539` | `#295BB5` | `#BA1A4A` |
+| `rose-pine-dawn` | `#286983` | `#34727D` | `#A84864` |
 
 Terminal profiles above use the `cyber` palette; for other themes keep the
 terminal background/cursor neutral and let the TUI carry the accents.

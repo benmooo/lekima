@@ -142,10 +142,15 @@ fn themes_are_listed_for_agents() {
     assert!(output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
     let themes = json["data"]["themes"].as_array().expect("themes");
-    assert_eq!(themes.len(), 12);
+    assert_eq!(themes.len(), 17);
     assert!(themes.iter().any(|theme| theme == "dracula"));
     assert!(themes.iter().any(|theme| theme == "catppuccin"));
     assert!(themes.iter().any(|theme| theme == "light"));
+    assert!(themes.iter().any(|theme| theme == "solarized-light"));
+    assert!(themes.iter().any(|theme| theme == "catppuccin-latte"));
+    assert!(themes.iter().any(|theme| theme == "gruvbox-light"));
+    assert!(themes.iter().any(|theme| theme == "tokyonight-day"));
+    assert!(themes.iter().any(|theme| theme == "rose-pine-dawn"));
 }
 
 #[test]
@@ -405,6 +410,41 @@ fn ui_rejects_an_unknown_choice_as_a_usage_error() {
         serde_json::from_slice(&output.stdout).expect("valid json envelope");
     assert_eq!(json["ok"], false);
     assert_eq!(json["error"]["code"], "bad_request");
+}
+
+#[test]
+fn ui_sets_and_validates_zen_style_and_tui_exposes_zen_flag() {
+    let dir = hermetic("ui-zen-style");
+
+    let initial = binary()
+        .env("LEKIMA_CONFIG_DIR", &dir)
+        .args(["ui", "--json"])
+        .output()
+        .expect("run lekima");
+    assert!(initial.status.success());
+    let json: serde_json::Value = serde_json::from_slice(&initial.stdout).expect("json");
+    assert_eq!(json["data"]["zen_style"], "disc");
+
+    let updated = binary()
+        .env("LEKIMA_CONFIG_DIR", &dir)
+        .args(["ui", "--zen-style", "spectrum", "--json"])
+        .output()
+        .expect("run lekima");
+    assert!(updated.status.success());
+    let json: serde_json::Value = serde_json::from_slice(&updated.stdout).expect("json");
+    assert_eq!(json["data"]["zen_style"], "ring");
+
+    let invalid = binary()
+        .env("LEKIMA_CONFIG_DIR", &dir)
+        .args(["ui", "--zen-style", "laser", "--json"])
+        .output()
+        .expect("run lekima");
+    assert_eq!(invalid.status.code(), Some(2));
+
+    let help = binary().args(["tui", "--help"]).output().expect("tui help");
+    assert!(help.status.success());
+    let stdout = String::from_utf8_lossy(&help.stdout);
+    assert!(stdout.contains("--zen"), "{stdout}");
 }
 
 #[test]

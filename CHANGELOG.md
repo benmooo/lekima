@@ -3,6 +3,24 @@
 All notable changes to lekima are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and semantic versioning.
 
+## 0.15.0 — 2026-11-29
+
+### Added
+
+- **TUI Zen Mode** (`Z`, `:zen [disc|ring|orbit]`, or `lekima tui --zen`):
+  full-canvas listening stage with a high-resolution Braille spinning disc and
+  reactive circular audio spectrum (`disc` default, `ring`, `orbit` cycled via
+  `v` and persisted in `[ui] zen_style` / `lekima ui --zen-style`), arc-contour
+  radiating lyrics with audio-reactive emission bridges and 300 ms transition
+  pulses, full transport controls, ASCII twins, and `Motion::Reduced` support.
+- Five new light themes (`solarized-light`, `catppuccin-latte`, `gruvbox-light`,
+  `tokyonight-day`, `rose-pine-dawn`), bringing the TUI palette set to 17 themes.
+
+### Fixed
+
+- Audio startup now falls back to the first openable output device when the
+  system default output (such as a standby Bluetooth device) refuses to open.
+
 ## 0.14.0 — 2026-11-29
 
 ### Added

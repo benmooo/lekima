@@ -142,8 +142,8 @@ pub const DISCOVER: &[Binding] = &[
         description: "like / unlike",
     },
     Binding {
-        key: "L / [ ] / c-w 4",
-        description: "lyrics / offset",
+        key: "L / Z / [ ]",
+        description: "lyrics / zen (v/i) / offset",
     },
 ];
 
@@ -154,7 +154,7 @@ pub const APP: &[Binding] = &[
     },
     Binding {
         key: ":",
-        description: "cmdline :playlist",
+        description: "cmdline :playlist :zen",
     },
     Binding {
         key: "Q / P / c-w 3",

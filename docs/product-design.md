@@ -2,7 +2,7 @@
 
 > NetEase Cloud Music in your terminal. Vim-first, agent-native.
 
-Status: **Living document** — shipped through 0.14.0 · Owner: @benmooo · Rewrite
+Status: **Living document** — shipped through 0.15.0 · Owner: @benmooo · Rewrite
 of the archived Go project [`benmooo/lekima`](https://github.com/benmooo/lekima)
 
 ---
@@ -191,6 +191,18 @@ Live output device switching (`lekima audio-device`, TUI `:device` / Settings,
 IPC, MCP, HTTP and hooks) without restarting the daemon, plus automatic hot-swap
 recovery on device disconnect or default-device change while preserving queue
 and playback position.
+
+### v0.15 — “zen mode” (shipped in 0.15.0)
+
+> Detailed specification:
+> [`proposals/2026-11-29-zen-mode.md`](./proposals/2026-11-29-zen-mode.md).
+
+Full-canvas TUI listening mode (`Z`, `:zen`, or `lekima tui --zen`) with a
+high-resolution Braille spinning disc and reactive circular audio spectrum
+(`disc`, `ring`, `orbit` cycled via `v` and persisted via `[ui] zen_style` /
+`lekima ui --zen-style`), arc-contour radiating lyrics with live audio-reactive
+emission bridges and translations, full transport keys, ASCII twins, and
+reduced-motion support across all 17 themes.
 
 ### Closed candidates
 

@@ -103,6 +103,7 @@ fn main() {
     let mut filter = "all".to_owned();
     let mut color = "truecolor".to_owned();
     let mut motion = "auto".to_owned();
+    let mut zen_style = "disc".to_owned();
     let mut ansi = false;
 
     let mut arguments = std::env::args().skip(1);
@@ -126,6 +127,7 @@ fn main() {
             "--mode" | "--screen" => mode = arguments.next().unwrap_or(mode),
             "--color" => color = arguments.next().unwrap_or(color),
             "--motion" => motion = arguments.next().unwrap_or(motion),
+            "--zen-style" => zen_style = arguments.next().unwrap_or(zen_style),
             "--ansi" => ansi = true,
             "--filter" => filter = arguments.next().unwrap_or(filter),
             "--long-title" => {
@@ -152,7 +154,8 @@ fn main() {
                 println!(
                     "usage: preview [--width N] [--height N] [--theme NAME] \
                      [--glyphs unicode|ascii] [--density compact|comfortable] \
-                     [--screen|--mode normal|queue|help|settings|comments|history|playlists|search|results|artist|album] \
+                     [--screen|--mode normal|queue|help|settings|comments|history|playlists|zen|search|results|artist|album] \
+                     [--zen-style disc|ring|orbit] \
                      [--color truecolor|256|16|mono] [--motion auto|full|reduced] [--ansi] \
                      [--filter all|tracks|albums|artists|playlists] [--long-title] \
                      [--buffered] [--empty] [--no-lyrics] [--toast-error]"
@@ -447,6 +450,15 @@ fn main() {
         "settings" => {
             app.settings_selection = 3;
             lekima_tui::app::Mode::Settings
+        }
+        "zen" => {
+            app.zen.style = lekima_tui::ZenStyle::from_name(&zen_style);
+            app.zen.show_lyrics = app.lyrics_open;
+            app.preferences.lyrics_translation = true;
+            if app.message.as_ref().is_some_and(|m| !m.error) {
+                app.message = None;
+            }
+            lekima_tui::app::Mode::Zen
         }
         _ => lekima_tui::app::Mode::Normal,
     };
