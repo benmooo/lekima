@@ -3,6 +3,32 @@
 All notable changes to lekima are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and semantic versioning.
 
+## 0.16.0 — 2026-12-06
+
+### Added
+
+- Golden contract tests for the surfaces agents depend on: the full CLI command
+  tree (`capabilities --json`), the `--json` envelope, the exit-code table, every
+  IPC command and reply tag with its fields, the eight error codes, the hook
+  capability list, the MCP tool catalogue, the HTTP routes and the
+  `POST /v1/command` tags. Blessing a golden diff is now a review step
+  (`LEKIMA_BLESS=1`).
+- Property tests for provider mapping: arbitrary text in track, playlist and
+  comment fields must be sanitized, and arbitrary JSON payloads must never panic
+  on the way to a domain value.
+
+### Changed
+
+- `docs/contracts.md` defines the public contract surface by surface, the
+  additive-minor / breaking-major policy, the deprecation rules and the 1.0
+  readiness audit (ADR-017).
+
+### Fixed
+
+- Documentation drift: the TUI backlog no longer claims `LEKIMA_THEME` is
+  unimplemented, and the README and system design report the current palette
+  count.
+
 ## 0.15.0 — 2026-11-29
 
 ### Added

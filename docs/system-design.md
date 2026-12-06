@@ -514,6 +514,9 @@ from provider data; messages are structured and rendered by the frontend.
 
 ## 13. Performance budgets
 
+These are design targets; the contract audit notes that none is a CI gate yet
+(see [`contracts.md`](./contracts.md) §4).
+
 | Metric | Budget | Measurement |
 | --- | --- | --- |
 | CLI cold start (`status`) | < 100 ms | hyperfine in CI benchmark |
@@ -530,9 +533,10 @@ from provider data; messages are structured and rendered by the frontend.
 | --- | --- |
 | Domain | Pure unit tests for queue/state edge cases; property tests for invariants |
 | Core | Fake `MusicService` + fake `AudioEngine`; transition and failure-injection tests |
-| NCM adapter | Fixture payloads → domain mapping; `wiremock` for transport errors; no live network in CI |
-| IPC | Encode/decode golden tests; server loop tests with `tokio::io::duplex` |
-| CLI | `assert_cmd` + `insta` snapshots for human and `--json` output; exit codes |
+| NCM adapter | Fixture payloads → domain mapping; `proptest` over arbitrary text and JSON; `wiremock` for transport errors; no live network in CI |
+| IPC | Encode/decode golden tests for every command and reply tag; server loop tests with `tokio::io::duplex` |
+| CLI | Golden `capabilities` surface, `--json` envelope and exit-code table; integration tests against the real binary |
+| Contracts | Reviewed golden files under `crates/lekima-cli/tests/contracts/`; policy in [`contracts.md`](./contracts.md) |
 | TUI | `TestBackend` snapshot + reducer tests (key sequences) |
 | E2E | Spawn daemon with fake provider + fake audio, drive CLI, assert JSON |
 | Faults | Corrupt cookie, socket removed mid-call, provider 5xx, oversized frame, SIGTERM |
@@ -546,7 +550,11 @@ account.
 - `cargo-dist` builds `aarch64-apple-darwin`, `x86_64-apple-darwin`,
   `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`.
 - Homebrew tap, `cargo install lekima`, GitHub Releases with checksums.
-- SemVer: protocol and CLI are public APIs. Breaking CLI/JSON change ⇒ major.
+- SemVer: the binary, its JSON surfaces and the IPC protocol are public APIs;
+  the change table and deprecation policy live in
+  [`contracts.md`](./contracts.md). Breaking CLI/JSON change ⇒ major.
+- The Rust APIs of the workspace crates are published for `cargo install`, not
+  as a supported SDK (see the 1.0 audit).
 - MSRV policy: latest stable; documented in `Cargo.toml`.
 - `ncmapi` releases are decoupled but listed in the changelog when a feature
   depends on a new version.
@@ -571,6 +579,7 @@ account.
 | 014 | Listening history is local only | It is a personal log, not a public profile: no external account, no network egress, no deletion semantics to design |
 | 015 | No in-process plugin runtime | A sandbox plus a host ABI is a second product; external processes keep the trust boundary, the versioning story and the crash isolation simple |
 | 016 | Hooks are clients with a declared capability set | Reuses the event stream and `Command` instead of inventing an ABI; an undeclared command is refused, and `login`/`logout`/`shutdown` are never grantable |
+| 017 | The public contract is frozen by golden tests | Command names, envelope fields, error codes and exit codes are promised to scripts and agents; a reviewed golden diff is cheaper than a broken integrator. Policy lives in [`contracts.md`](./contracts.md) |
 
 ## 17. Failure modes
 
@@ -594,12 +603,17 @@ The TUI's visual language is defined in
 a rule, dense lists and a command bar, with no boxed chrome.
 
 Sprints 2–5 are shipped; their designs live in `sprint-2/` through `sprint-5/`.
-No next increment is designed yet.
+
+`0.16.0` is the contract-and-confidence slice: it adds no user-facing feature,
+freezes the public surfaces listed in [`contracts.md`](./contracts.md) and
+hardens provider mapping with property tests. The 1.0 readiness audit lives in
+the same document; no next increment is designed beyond it.
 
 ## 18. What exists today (honest status)
 
-All nine crates build and are covered by unit, IPC, TUI render and CLI contract
-tests (`cargo test --workspace`).
+All nine crates build and are covered by unit, IPC, TUI render, CLI contract and
+property tests (`cargo test --workspace`). The public surfaces in
+[`contracts.md`](./contracts.md) are frozen by reviewed golden tests.
 
 Working end to end against the live provider:
 
@@ -619,8 +633,8 @@ Working end to end against the live provider:
 - HTTP control (`lekima serve --http`) with a bearer token, status/queue reads,
   the allowlisted command surface and an embedded neon web remote at `/`
 - TUI: HUD, real spectrum, track table, sidebar, queue and lyrics panes, history,
-  settings palette, twelve themes (including a light terminal palette), search
-  prompt, `:` command line, help overlay, vim keys
+  settings palette, seventeen themes (including five light terminal palettes),
+  search prompt, `:` command line, help overlay, vim keys, Zen Mode
 - sequenced push events (`lekima watch`) and an MCP stdio server (`lekima mcp`)
 
 The TUI polls status at 20 Hz while playing for the spectrum and also consumes

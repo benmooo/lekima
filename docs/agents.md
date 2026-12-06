@@ -11,8 +11,11 @@ Every command supports `--json` and returns one object:
 {"ok":false,"error":{"code":"unauthorized","message":"…"}}
 ```
 
-Exit codes: `0` ok, `2` usage, `3` unauthorized, `4` not found, `5` backend,
-`6` playback, `7` daemon, `8` unsupported. Errors never go to stdout.
+Exit codes: `0` ok, `1` internal, `2` usage, `3` unauthorized, `4` not found,
+`5` backend, `6` playback, `7` daemon, `8` unsupported. Errors never go to
+stdout. Command names, JSON fields, error codes and exit codes are frozen by
+reviewed tests; the policy and the full surface list live in
+[`contracts.md`](./contracts.md).
 
 ```bash
 lekima play "mota" --json

@@ -553,7 +553,54 @@ fn truncate(value: &str, width: usize) -> String {
 mod tests {
     use unicode_width::UnicodeWidthStr;
 
-    use super::wrap_text;
+    use super::{Envelope, Failure, wrap_text};
+    use lekima_ipc::{ApiError, ErrorCode};
+    use serde_json::{Value, json};
+
+    #[test]
+    fn the_json_envelope_shape_is_frozen() {
+        let ok = Envelope {
+            ok: true,
+            data: Some(json!({"status": "playing"})),
+            error: None::<ApiError>,
+        };
+        assert_eq!(
+            serde_json::to_string(&ok).unwrap(),
+            r#"{"ok":true,"data":{"status":"playing"}}"#
+        );
+
+        let failure = Envelope::<Value> {
+            ok: false,
+            data: None,
+            error: Some(ApiError::new(ErrorCode::NotFound, "gone")),
+        };
+        assert_eq!(
+            serde_json::to_string(&failure).unwrap(),
+            r#"{"ok":false,"error":{"code":"not_found","message":"gone"}}"#
+        );
+    }
+
+    #[test]
+    fn exit_codes_are_frozen() {
+        // Scripts branch on these numbers. Renumbering is a breaking change.
+        let cases = [
+            (ErrorCode::BadRequest, 2),
+            (ErrorCode::Unauthorized, 3),
+            (ErrorCode::NotFound, 4),
+            (ErrorCode::Backend, 5),
+            (ErrorCode::Playback, 6),
+            (ErrorCode::Daemon, 7),
+            (ErrorCode::Unsupported, 8),
+            (ErrorCode::Internal, 1),
+        ];
+        for (code, expected) in cases {
+            assert_eq!(
+                Failure::new(code, "test").exit_code(),
+                expected,
+                "{code:?} moved"
+            );
+        }
+    }
 
     #[test]
     fn wraps_ascii_and_cjk_prose_by_display_width() {

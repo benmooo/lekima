@@ -586,6 +586,102 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn every_documented_route_is_served() {
+        for path in [
+            "/",
+            "/v1/health",
+            "/v1/capabilities",
+            "/v1/status",
+            "/v1/queue",
+            "/v1/history",
+            "/v1/hooks",
+            "/v1/devices",
+            "/v1/command",
+        ] {
+            let response = router(state())
+                .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_ne!(
+                response.status(),
+                StatusCode::NOT_FOUND,
+                "{path} is documented but the router does not serve it"
+            );
+        }
+    }
+
+    /// `POST /v1/command` accepts exactly these tags. Adding one is a minor
+    /// change; renaming or removing one is breaking and must be reviewed here.
+    #[tokio::test]
+    async fn the_http_command_surface_is_frozen() {
+        let (_, body) = call(
+            Request::builder()
+                .uri("/v1/capabilities")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        let commands: Vec<&str> = body["data"]["commands"]
+            .as_array()
+            .expect("commands")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(
+            commands,
+            [
+                "status",
+                "play",
+                "jump",
+                "pause",
+                "resume",
+                "toggle",
+                "stop",
+                "next",
+                "prev",
+                "seek",
+                "set_volume",
+                "toggle_mute",
+                "cycle_repeat",
+                "set_repeat",
+                "set_shuffle",
+                "queue",
+                "queue_remove",
+                "queue_move",
+                "enqueue",
+                "clear_queue",
+                "daily",
+                "fm",
+                "toplists",
+                "cloud",
+                "like",
+                "comments",
+                "history",
+                "hooks",
+                "playlist_create",
+                "playlist_update",
+                "playlist_add",
+                "playlist_remove",
+                "playlist_delete",
+                "liked",
+                "sleep",
+                "set_quality",
+                "set_audio_device",
+                "search",
+                "playlists",
+                "playlist_tracks",
+                "lyrics",
+                "whoami",
+                "artist",
+                "artist_albums",
+                "album",
+                "queue_album",
+                "queue_playlist",
+            ]
+        );
+    }
+
+    #[tokio::test]
     async fn status_requires_a_bearer_token() {
         let (status, body) = call(
             Request::builder()

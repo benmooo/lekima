@@ -527,8 +527,316 @@ impl From<lekima_domain::DomainError> for ApiError {
 #[cfg(test)]
 mod tests {
     use lekima_domain::{SearchKind, TrackId};
+    use serde_json::{Value, json};
 
     use super::{Command, PlayTarget, Reply, Request, Response};
+
+    /// Every command as the wire sees it. Adding a command is allowed; removing
+    /// one or renaming its tag or fields is a breaking protocol change and must
+    /// fail here first.
+    ///
+    /// Samples include `null` for optional fields that are serialized without
+    /// `skip_serializing_if`, so a round trip must preserve the key set.
+    const COMMAND_CASES: &[(&str, &str)] = &[
+        ("ping", r#"{"type":"ping"}"#),
+        ("status", r#"{"type":"status"}"#),
+        (
+            "play",
+            r#"{"type":"play","target":{"type":"tracks","ids":[1,2]}}"#,
+        ),
+        ("jump", r#"{"type":"jump","index":3}"#),
+        ("pause", r#"{"type":"pause"}"#),
+        ("resume", r#"{"type":"resume"}"#),
+        ("toggle", r#"{"type":"toggle"}"#),
+        ("stop", r#"{"type":"stop"}"#),
+        ("next", r#"{"type":"next"}"#),
+        ("prev", r#"{"type":"prev"}"#),
+        ("seek", r#"{"type":"seek","position_ms":1000}"#),
+        ("set_volume", r#"{"type":"set_volume","level":0.5}"#),
+        ("toggle_mute", r#"{"type":"toggle_mute"}"#),
+        ("cycle_repeat", r#"{"type":"cycle_repeat"}"#),
+        ("set_repeat", r#"{"type":"set_repeat","mode":"all"}"#),
+        ("set_shuffle", r#"{"type":"set_shuffle","enabled":true}"#),
+        ("queue", r#"{"type":"queue"}"#),
+        ("queue_remove", r#"{"type":"queue_remove","index":1}"#),
+        ("queue_move", r#"{"type":"queue_move","from":0,"to":1}"#),
+        (
+            "enqueue",
+            r#"{"type":"enqueue","tracks":[1,2],"next":true}"#,
+        ),
+        ("clear_queue", r#"{"type":"clear_queue"}"#),
+        ("daily", r#"{"type":"daily","play":true}"#),
+        (
+            "fm",
+            r#"{"type":"fm","action":{"type":"next","trash":true}}"#,
+        ),
+        ("toplists", r#"{"type":"toplists"}"#),
+        (
+            "cloud",
+            r#"{"type":"cloud","limit":20,"offset":0,"play":false}"#,
+        ),
+        ("like", r#"{"type":"like","id":null,"liked":true}"#),
+        ("history", r#"{"type":"history","limit":null}"#),
+        ("hooks", r#"{"type":"hooks"}"#),
+        (
+            "playlist_create",
+            r#"{"type":"playlist_create","name":"Late","description":"","private":false}"#,
+        ),
+        (
+            "playlist_update",
+            r#"{"type":"playlist_update","id":1,"name":null,"description":null}"#,
+        ),
+        (
+            "playlist_add",
+            r#"{"type":"playlist_add","id":1,"tracks":[2]}"#,
+        ),
+        (
+            "playlist_remove",
+            r#"{"type":"playlist_remove","id":1,"tracks":[2]}"#,
+        ),
+        ("playlist_delete", r#"{"type":"playlist_delete","id":1}"#),
+        (
+            "comments",
+            r#"{"type":"comments","id":null,"limit":20,"offset":0}"#,
+        ),
+        ("liked", r#"{"type":"liked","play":false}"#),
+        ("hello", r#"{"type":"hello","protocol":2}"#),
+        ("sleep", r#"{"type":"sleep","minutes":null}"#),
+        (
+            "set_quality",
+            r#"{"type":"set_quality","quality":"lossless"}"#,
+        ),
+        (
+            "set_audio_device",
+            r#"{"type":"set_audio_device","device":null}"#,
+        ),
+        (
+            "subscribe",
+            r#"{"type":"subscribe","kinds":[],"since":null}"#,
+        ),
+        (
+            "search",
+            r#"{"type":"search","query":"mota","kind":"track","limit":20,"offset":0}"#,
+        ),
+        ("playlists", r#"{"type":"playlists"}"#),
+        ("playlist_tracks", r#"{"type":"playlist_tracks","id":1}"#),
+        ("artist", r#"{"type":"artist","id":1}"#),
+        (
+            "artist_albums",
+            r#"{"type":"artist_albums","id":1,"limit":20,"offset":0}"#,
+        ),
+        ("album", r#"{"type":"album","id":1}"#),
+        (
+            "queue_album",
+            r#"{"type":"queue_album","id":1,"next":true}"#,
+        ),
+        (
+            "queue_playlist",
+            r#"{"type":"queue_playlist","id":1,"next":false}"#,
+        ),
+        ("lyrics", r#"{"type":"lyrics","id":null}"#),
+        ("whoami", r#"{"type":"whoami"}"#),
+        ("login", r#"{"type":"login","cookie":"MUSIC_U=1"}"#),
+        ("logout", r#"{"type":"logout"}"#),
+        ("shutdown", r#"{"type":"shutdown"}"#),
+    ];
+
+    /// Reply tags and their top-level fields. Payload structs are frozen by the
+    /// domain layer's own tests; this table pins the envelope.
+    const REPLY_CASES: &[(&str, &str, &[&str])] = &[
+        ("pong", r#"{"type":"pong"}"#, &["type"]),
+        ("ack", r#"{"type":"ack"}"#, &["type"]),
+        (
+            "status",
+            r#"{"type":"status","state":{"status":"stopped"}}"#,
+            &["state", "type"],
+        ),
+        (
+            "tracks",
+            r#"{"type":"tracks","tracks":[]}"#,
+            &["tracks", "type"],
+        ),
+        (
+            "search",
+            r#"{"type":"search","results":{}}"#,
+            &["kind", "query", "results", "type"],
+        ),
+        (
+            "playlists",
+            r#"{"type":"playlists","playlists":[]}"#,
+            &["playlists", "type"],
+        ),
+        (
+            "artist",
+            r#"{"type":"artist","artist":{"id":1,"name":"x"}}"#,
+            &["artist", "type"],
+        ),
+        (
+            "artist_albums",
+            r#"{"type":"artist_albums","page":{"albums":[],"has_more":false}}"#,
+            &["page", "type"],
+        ),
+        (
+            "album",
+            r#"{"type":"album","detail":{"album":{"id":1,"name":"x"},"tracks":[]}}"#,
+            &["detail", "type"],
+        ),
+        (
+            "lyrics",
+            r#"{"type":"lyrics","id":1,"lyrics":{"lines":[],"raw":""}}"#,
+            &["id", "lyrics", "type"],
+        ),
+        (
+            "comments",
+            r#"{"type":"comments","id":1,"comments":{"total":0,"has_more":false,"hot":[],"comments":[]}}"#,
+            &["comments", "id", "type"],
+        ),
+        (
+            "toplists",
+            r#"{"type":"toplists","toplists":[]}"#,
+            &["toplists", "type"],
+        ),
+        (
+            "like",
+            r#"{"type":"like","id":1,"liked":true}"#,
+            &["id", "liked", "type"],
+        ),
+        (
+            "welcome",
+            r#"{"type":"welcome","protocol":2,"seq":0,"capabilities":[]}"#,
+            &["capabilities", "protocol", "seq", "type"],
+        ),
+        (
+            "subscribed",
+            r#"{"type":"subscribed","seq":0,"resync":false}"#,
+            &["resync", "seq", "type"],
+        ),
+        ("user", r#"{"type":"user","user":null}"#, &["type", "user"]),
+        (
+            "queue",
+            r#"{"type":"queue","tracks":[],"index":null}"#,
+            &["index", "tracks", "type"],
+        ),
+        (
+            "history",
+            r#"{"type":"history","entries":[]}"#,
+            &["entries", "type"],
+        ),
+        (
+            "hooks",
+            r#"{"type":"hooks","hooks":[]}"#,
+            &["hooks", "type"],
+        ),
+        (
+            "playlist",
+            r#"{"type":"playlist","playlist":{"id":1,"name":"x"}}"#,
+            &["playlist", "type"],
+        ),
+    ];
+
+    fn keys(value: &Value) -> Vec<&str> {
+        let mut keys: Vec<&str> = value
+            .as_object()
+            .expect("wire frames are objects")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        keys
+    }
+
+    #[test]
+    fn every_command_tag_and_field_is_frozen() {
+        let mut tags = std::collections::BTreeSet::new();
+        for (tag, wire) in COMMAND_CASES {
+            assert!(tags.insert(*tag), "duplicate command tag {tag}");
+            let input: Value = serde_json::from_str(wire).expect("sample is valid JSON");
+            let command: Command = serde_json::from_value(input.clone()).unwrap_or_else(|error| {
+                panic!("wire tag `{tag}` no longer decodes: {error}");
+            });
+            assert_eq!(command.tag(), *tag, "sample tag drifted from Command::tag");
+            assert_eq!(
+                serde_json::to_value(&command).expect("command serializes"),
+                input,
+                "`{tag}` must round trip field for field"
+            );
+        }
+        assert_eq!(tags.len(), COMMAND_CASES.len());
+    }
+
+    #[test]
+    fn every_reply_tag_and_envelope_field_is_frozen() {
+        let mut tags = std::collections::BTreeSet::new();
+        for (tag, wire, expected) in REPLY_CASES {
+            assert!(tags.insert(*tag), "duplicate reply tag {tag}");
+            let input: Value = serde_json::from_str(wire).expect("sample is valid JSON");
+            let reply: Reply = serde_json::from_value(input).unwrap_or_else(|error| {
+                panic!("wire tag `{tag}` no longer decodes: {error}");
+            });
+            let encoded = serde_json::to_value(&reply).expect("reply serializes");
+            assert_eq!(encoded["type"], *tag);
+            assert_eq!(keys(&encoded), *expected, "`{tag}` envelope changed");
+        }
+        assert_eq!(tags.len(), REPLY_CASES.len());
+    }
+
+    #[test]
+    fn error_codes_are_stable_strings() {
+        let cases = [
+            (super::ErrorCode::BadRequest, "bad_request"),
+            (super::ErrorCode::Unauthorized, "unauthorized"),
+            (super::ErrorCode::NotFound, "not_found"),
+            (super::ErrorCode::Unsupported, "unsupported"),
+            (super::ErrorCode::Backend, "backend"),
+            (super::ErrorCode::Playback, "playback"),
+            (super::ErrorCode::Daemon, "daemon"),
+            (super::ErrorCode::Internal, "internal"),
+        ];
+        for (code, wire) in cases {
+            assert_eq!(serde_json::to_value(code).unwrap(), json!(wire));
+        }
+    }
+
+    #[test]
+    fn hook_capability_list_is_frozen() {
+        assert_eq!(
+            super::HOOK_CAPABILITIES,
+            &[
+                "play",
+                "jump",
+                "pause",
+                "resume",
+                "toggle",
+                "stop",
+                "next",
+                "prev",
+                "seek",
+                "set_volume",
+                "toggle_mute",
+                "cycle_repeat",
+                "set_repeat",
+                "set_shuffle",
+                "queue_remove",
+                "queue_move",
+                "enqueue",
+                "clear_queue",
+                "daily",
+                "fm",
+                "cloud",
+                "like",
+                "sleep",
+                "set_quality",
+                "set_audio_device",
+                "queue_album",
+                "queue_playlist",
+                "playlist_create",
+                "playlist_update",
+                "playlist_add",
+                "playlist_remove",
+                "playlist_delete",
+            ]
+        );
+    }
 
     #[test]
     fn commands_round_trip_through_json() {

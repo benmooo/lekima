@@ -28,6 +28,8 @@ $ lekima status --json
 - [`docs/system-design.md`](docs/system-design.md) — crate graph, playback state
   machine, daemon lifecycle, IPC protocol, provider adapter, security, testing,
   ADRs.
+- [`docs/contracts.md`](docs/contracts.md) — what is frozen (CLI, JSON, IPC,
+  MCP, HTTP), how it is tested, the change policy and the 1.0 readiness audit.
 - [`docs/sprint-2/`](docs/sprint-2/) — **Provider depth** (shipped in 0.2.0):
   daily/FM/likes/toplists/lyrics pane, push events, `lekima watch` and MCP.
 - [`docs/sprint-2/tui-visual-design.md`](docs/sprint-2/tui-visual-design.md) —
@@ -61,6 +63,12 @@ $ lekima status --json
   in full) and the exporter script.
 
 ## Status
+
+`0.16.0` is the contract-and-confidence slice: it freezes the
+public surfaces — CLI command tree, `--json` envelope, exit codes, IPC
+commands/replies, error codes, MCP tools, HTTP routes and hook capabilities —
+with reviewed golden tests, adds property tests over provider mapping, and
+documents the 1.0 readiness audit in [`docs/contracts.md`](docs/contracts.md).
 
 `0.15.0` introduces TUI **Zen Mode** (`Z`, `:zen`, or `lekima tui --zen`) with
 a Braille spinning disc and reactive circular FFT spectrum (`disc`, `ring`,
@@ -159,7 +167,7 @@ Homebrew tap. See [install](docs/install.md) and [first run](docs/first-run.md).
 Working: search, playlists, timed lyrics, browser-assisted login, daily mix,
 personal FM, likes, charts, the music cloud, playback through a background
 daemon, a vim-driven TUI (responsive HUD, real spectrum, buffered shading,
-lyrics pane, history, UI settings, twelve themes), device selection, gapless
+lyrics pane, history, UI settings, seventeen themes), device selection, gapless
 playback, MPRIS/Now Playing, push events (`lekima watch`), an MCP stdio server
 (`lekima mcp`) and token-guarded HTTP control with a built-in phone remote
 (`lekima serve --http`, see [docs/http.md](docs/http.md)). `ncmapi` 1.10 is

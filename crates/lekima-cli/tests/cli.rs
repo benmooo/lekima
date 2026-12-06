@@ -18,6 +18,56 @@ fn hermetic(name: &str) -> PathBuf {
     dir
 }
 
+/// Compares `rendered` with a committed contract file, or rewrites it when
+/// `LEKIMA_BLESS=1` is set. Blessing is a deliberate review step: a diff in the
+/// golden file is a diff in the public contract.
+fn contract(name: &str, rendered: &str) {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/contracts")
+        .join(name);
+    if std::env::var_os("LEKIMA_BLESS").is_some() {
+        fs::create_dir_all(path.parent().expect("parent")).expect("contract dir");
+        fs::write(&path, rendered).expect("write contract");
+        return;
+    }
+    let expected = fs::read_to_string(&path).unwrap_or_else(|error| {
+        panic!(
+            "missing {}: {error}. Run with LEKIMA_BLESS=1 to record it.",
+            path.display()
+        )
+    });
+    assert_eq!(
+        rendered,
+        expected,
+        "{} changed; review the diff, then re-bless with LEKIMA_BLESS=1",
+        path.display()
+    );
+}
+
+fn pretty(value: &serde_json::Value) -> String {
+    let mut rendered = serde_json::to_string_pretty(value).expect("pretty json");
+    rendered.push('\n');
+    rendered
+}
+
+#[test]
+fn the_cli_surface_matches_the_frozen_contract() {
+    let dir = hermetic("cli-contract");
+    let output = binary()
+        .env("LEKIMA_CONFIG_DIR", &dir)
+        .args(["capabilities", "--json"])
+        .output()
+        .expect("run lekima");
+
+    assert!(output.status.success());
+    let json: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("valid json envelope");
+    assert_eq!(json["ok"], true);
+    // `capabilities` is the CLI describing itself: every command, option,
+    // short/long flag, value arity and help line.
+    contract("cli-surface.json", &pretty(&json["data"]));
+}
+
 #[test]
 fn capabilities_are_machine_readable() {
     let dir = hermetic("capabilities");
@@ -197,8 +247,7 @@ fn cache_limit_persists_and_clears() {
     assert!(!dir.join("cache/streams/one.audio").exists());
 }
 
-#[test]
-fn mcp_speaks_initialize_and_tools_list() {
+fn mcp_catalogue() -> (serde_json::Value, Vec<serde_json::Value>) {
     let dir = hermetic("mcp");
     let mut child = binary()
         .env("LEKIMA_CONFIG_DIR", &dir)
@@ -231,8 +280,17 @@ fn mcp_speaks_initialize_and_tools_list() {
         .map(|line| serde_json::from_str(line).expect("json line"))
         .collect();
     assert_eq!(lines.len(), 2);
-    assert_eq!(lines[0]["result"]["serverInfo"]["name"], "lekima");
-    let tools = lines[1]["result"]["tools"].as_array().expect("tools");
+    let tools = lines[1]["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .clone();
+    (lines[0]["result"]["serverInfo"].clone(), tools)
+}
+
+#[test]
+fn mcp_speaks_initialize_and_tools_list() {
+    let (server_info, tools) = mcp_catalogue();
+    assert_eq!(server_info["name"], "lekima");
     let names: Vec<&str> = tools
         .iter()
         .filter_map(|tool| tool["name"].as_str())
@@ -248,6 +306,23 @@ fn mcp_speaks_initialize_and_tools_list() {
     ] {
         assert!(names.contains(&expected), "{names:?}");
     }
+}
+
+#[test]
+fn the_mcp_tool_surface_matches_the_frozen_contract() {
+    let (_, tools) = mcp_catalogue();
+    let mut names = std::collections::BTreeSet::new();
+    for tool in &tools {
+        let name = tool["name"].as_str().expect("tool name");
+        assert!(names.insert(name.to_owned()), "duplicate tool `{name}`");
+        assert_eq!(tool["inputSchema"]["type"], "object", "`{name}` schema");
+        assert!(
+            tool["annotations"]["readOnlyHint"].is_boolean(),
+            "`{name}` annotations"
+        );
+    }
+    // Tool names, descriptions, schemas and annotations are the agent contract.
+    contract("mcp-tools.json", &pretty(&serde_json::Value::Array(tools)));
 }
 
 #[test]

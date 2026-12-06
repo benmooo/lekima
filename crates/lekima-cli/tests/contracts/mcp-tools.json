@@ -1,0 +1,631 @@
+[
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Current track, state, position, volume and queue.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "player_status"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Search NetEase Cloud Music tracks, albums, artists or playlists.",
+    "inputSchema": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "all",
+            "track",
+            "album",
+            "artist",
+            "playlist"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "A full artist profile: counts, aliases and biography.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "artist"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "One page of an artist's albums, newest first.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "limit": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "artist_albums"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "An album's metadata and ordered track list.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "album"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Play a search query, track ids, a playlist or an album.",
+    "inputSchema": {
+      "properties": {
+        "album": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "playlist": {
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "play"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Pause playback.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "pause"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Resume playback.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "resume"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Play the next track.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "next"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Play the previous track.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "previous"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Set volume (0-100).",
+    "inputSchema": {
+      "properties": {
+        "level": {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "level"
+      ],
+      "type": "object"
+    },
+    "name": "set_volume"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List the playback queue.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "queue_list"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List configured plugin hooks with their events, capabilities and whether they are running.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "hooks"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Create a playlist and return its id.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "private": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "playlist_create"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Rename a playlist or replace its description.",
+    "inputSchema": {
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "playlist_update"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Append tracks to a playlist by id.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "ids"
+      ],
+      "type": "object"
+    },
+    "name": "playlist_add"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Remove tracks from a playlist by id.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "ids": {
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "ids"
+      ],
+      "type": "object"
+    },
+    "name": "playlist_remove"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Delete a playlist. Irreversible.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "playlist_delete"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List finished plays, newest first. Each entry has track, started_at (Unix ms), played_ms and completed.",
+    "inputSchema": {
+      "properties": {
+        "limit": {
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "history"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Append every track of an album to the queue, or insert after the current track.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "next": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "queue_album"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Append tracks to the queue, or insert after the current track.",
+    "inputSchema": {
+      "properties": {
+        "ids": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "next": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "type": "object"
+    },
+    "name": "queue_add"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Remove a queued track by index.",
+    "inputSchema": {
+      "properties": {
+        "index": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index"
+      ],
+      "type": "object"
+    },
+    "name": "queue_remove"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Move a queued track to another position.",
+    "inputSchema": {
+      "properties": {
+        "from": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "name": "queue_move"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Pause playback after the given number of minutes; omit to cancel.",
+    "inputSchema": {
+      "properties": {
+        "minutes": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "sleep"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Set the streaming quality for subsequent tracks.",
+    "inputSchema": {
+      "properties": {
+        "quality": {
+          "enum": [
+            "standard",
+            "higher",
+            "exhigh",
+            "lossless"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "quality"
+      ],
+      "type": "object"
+    },
+    "name": "set_quality"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List available audio output devices and which one is active.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_devices"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Switch the audio output device live without restarting the daemon; omit or pass \"default\" for the system default.",
+    "inputSchema": {
+      "properties": {
+        "device": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "set_audio_device"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Timed lyrics for the current or a specific track.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "lyrics"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Public comments for the current or a specific track.",
+    "inputSchema": {
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "limit": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "offset": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "comments"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Daily recommendations; plays by default.",
+    "inputSchema": {
+      "properties": {
+        "play": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "daily"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Personal FM: start, next, trash or stop.",
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "enum": [
+            "start",
+            "next",
+            "trash",
+            "stop"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "fm"
+  }
+]

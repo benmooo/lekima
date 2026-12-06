@@ -513,4 +513,175 @@ mod tests {
         let entry: provider::CloudTrack = serde_json::from_value(raw).unwrap();
         assert!(cloud_track(entry).is_none());
     }
+
+    use proptest::prelude::*;
+
+    /// Characters that must never reach a terminal from provider text.
+    fn hostile(character: char) -> bool {
+        character.is_control()
+            || matches!(
+                character,
+                '\u{202a}'..='\u{202e}'
+                    | '\u{2066}'..='\u{2069}'
+                    | '\u{200e}'
+                    | '\u{200f}'
+                    | '\u{061c}'
+                    | '\u{200b}'..='\u{200d}'
+                    | '\u{feff}'
+                    | '\u{2060}'
+            )
+    }
+
+    fn assert_clean(text: &str) {
+        if let Some(character) = text.chars().find(|character| hostile(*character)) {
+            panic!(
+                "sanitizer left {character:?} (U+{:04X}) in {text:?}",
+                character as u32
+            );
+        }
+    }
+
+    /// A small recursive JSON grammar: enough shapes to exercise field
+    /// confusion, wrong types, missing keys and unknown keys.
+    fn arbitrary_json() -> impl Strategy<Value = serde_json::Value> {
+        let leaf = prop_oneof![
+            any::<bool>().prop_map(serde_json::Value::Bool),
+            any::<i64>().prop_map(|number| serde_json::Value::Number(number.into())),
+            any::<String>().prop_map(serde_json::Value::String),
+            Just(serde_json::Value::Null),
+        ];
+        leaf.prop_recursive(3, 24, 4, |inner| {
+            prop_oneof![
+                prop::collection::vec(inner.clone(), 0..4).prop_map(serde_json::Value::Array),
+                prop::collection::vec((any::<String>(), inner), 0..4).prop_map(|entries| {
+                    serde_json::Value::Object(entries.into_iter().collect())
+                }),
+            ]
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(64))]
+
+        #[test]
+        fn arbitrary_track_text_is_sanitized(
+            name in any::<String>(),
+            artist in any::<String>(),
+            album in any::<String>(),
+        ) {
+            let raw = serde_json::json!({
+                "id": 1,
+                "name": name,
+                "duration": 1,
+                "artists": [{"id": 2, "name": artist}],
+                "album": {"id": 3, "name": album},
+            });
+            let parsed: provider::Track =
+                serde_json::from_value(raw).expect("valid track shape");
+            let mapped = track(parsed);
+            assert_clean(&mapped.name);
+            for artist in &mapped.artists {
+                assert_clean(&artist.name);
+            }
+            assert_clean(&mapped.album.expect("album").name);
+        }
+
+        #[test]
+        fn arbitrary_playlist_text_is_sanitized(
+            name in any::<String>(),
+            description in any::<String>(),
+            owner in any::<String>(),
+        ) {
+            let raw = serde_json::json!({
+                "id": 1,
+                "name": name,
+                "description": description,
+                "trackCount": 0,
+                "coverImgUrl": "",
+                "creator": {"nickname": owner},
+            });
+            let parsed: provider::Playlist =
+                serde_json::from_value(raw).expect("valid playlist shape");
+            let mapped = playlist(parsed);
+            assert_clean(&mapped.name);
+            assert_clean(&mapped.description);
+            if let Some(owner) = &mapped.owner {
+                assert_clean(owner);
+            }
+        }
+
+        #[test]
+        fn arbitrary_comment_text_is_sanitized(
+            content in any::<String>(),
+            author in any::<String>(),
+            reply in any::<String>(),
+        ) {
+            let raw = serde_json::json!({
+                "code": 200,
+                "total": 1,
+                "more": false,
+                "hotComments": [{
+                    "commentId": 1,
+                    "content": content,
+                    "time": 0,
+                    "likedCount": 0,
+                    "user": {"nickname": author.clone(), "avatarUrl": ""},
+                    "beReplied": [{
+                        "content": reply,
+                        "user": {"nickname": author},
+                    }],
+                }],
+                "comments": [],
+            });
+            let parsed: provider::CommentsBody =
+                serde_json::from_value(raw).expect("valid comments shape");
+            let mapped = comments(parsed);
+            for comment in mapped.hot.iter().chain(&mapped.comments) {
+                assert_clean(&comment.author);
+                assert_clean(&comment.content);
+                for reply in &comment.replies {
+                    assert_clean(&reply.author);
+                    assert_clean(&reply.content);
+                }
+            }
+            for comment in &mapped.hot {
+                assert_eq!(comment.replies.len(), 1);
+            }
+        }
+
+        #[test]
+        fn arbitrary_json_payloads_never_panic_when_mapped(
+            value in arbitrary_json(),
+        ) {
+            if let Ok(track_value) = serde_json::from_value::<provider::Track>(value.clone()) {
+                let mapped = track(track_value);
+                assert_clean(&mapped.name);
+                for artist in &mapped.artists {
+                    assert_clean(&artist.name);
+                }
+                if let Some(album) = &mapped.album {
+                    assert_clean(&album.name);
+                }
+            }
+            if let Ok(playlist_value) =
+                serde_json::from_value::<provider::Playlist>(value.clone())
+            {
+                let mapped = playlist(playlist_value);
+                assert_clean(&mapped.name);
+                assert_clean(&mapped.description);
+                if let Some(owner) = &mapped.owner {
+                    assert_clean(owner);
+                }
+            }
+            if let Ok(comments_value) =
+                serde_json::from_value::<provider::CommentsBody>(value)
+            {
+                let mapped = comments(comments_value);
+                for comment in mapped.hot.iter().chain(&mapped.comments) {
+                    assert_clean(&comment.author);
+                    assert_clean(&comment.content);
+                }
+            }
+        }
+    }
 }

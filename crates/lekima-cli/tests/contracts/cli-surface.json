@@ -1,0 +1,1078 @@
+{
+  "about": "NetEase Cloud Music in your terminal — vim-first, agent-native",
+  "name": "lekima",
+  "options": [
+    {
+      "help": "Unix socket of the player daemon",
+      "long": "socket",
+      "name": "socket",
+      "short": null,
+      "takes_value": true
+    },
+    {
+      "help": "Emit one JSON object instead of human-readable output",
+      "long": "json",
+      "name": "json",
+      "short": null,
+      "takes_value": false
+    },
+    {
+      "help": "Suppress non-essential output",
+      "long": "quiet",
+      "name": "quiet",
+      "short": "q",
+      "takes_value": false
+    }
+  ],
+  "subcommands": [
+    {
+      "about": "Open the interactive player",
+      "name": "tui",
+      "options": [
+        {
+          "help": "Launch directly into Zen Mode (reactive circular spectrum and radiating lyrics)",
+          "long": "zen",
+          "name": "zen",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Serve a control API for phones and other devices",
+      "name": "serve",
+      "options": [
+        {
+          "help": "Serve the HTTP API (the only transport)",
+          "long": "http",
+          "name": "http",
+          "short": null,
+          "takes_value": false
+        },
+        {
+          "help": "Address to bind; use `0.0.0.0:8787` to accept LAN connections",
+          "long": "bind",
+          "name": "bind",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Play a search query, track ids, or a playlist",
+      "name": "play",
+      "options": [
+        {
+          "help": "Search query, e.g. `lekima play bohemian rhapsody`",
+          "long": null,
+          "name": "query",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Play specific track ids (repeatable)",
+          "long": "id",
+          "name": "ids",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Play every track of a playlist",
+          "long": "playlist",
+          "name": "playlist",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Pause playback",
+      "name": "pause",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Resume playback",
+      "name": "resume",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Toggle between playing and paused",
+      "name": "toggle",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Stop playback and clear the current track",
+      "name": "stop",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Play the next track",
+      "name": "next",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Play the previous track",
+      "name": "prev",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Seek to an absolute position or by a relative offset",
+      "name": "seek",
+      "options": [
+        {
+          "help": "`1:23`, `83`, `83s`, `+10s`, `-10s`, `2m`",
+          "long": null,
+          "name": "position",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Show or change the volume",
+      "name": "volume",
+      "options": [
+        {
+          "help": "Percent (`70`, `70%`) or fraction (`0.7`)",
+          "long": null,
+          "name": "level",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Mute output",
+          "long": "mute",
+          "name": "mute",
+          "short": null,
+          "takes_value": false
+        },
+        {
+          "help": "Unmute output",
+          "long": "unmute",
+          "name": "unmute",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Daily recommendations",
+      "name": "daily",
+      "options": [
+        {
+          "help": "Start playing instead of listing",
+          "long": "play",
+          "name": "play",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Personal FM controls",
+      "name": "fm",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "Start the personal FM station",
+          "name": "start",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Skip the current track",
+          "name": "next",
+          "options": [
+            {
+              "help": "Also remove it from the station",
+              "long": "trash",
+              "name": "trash",
+              "short": null,
+              "takes_value": false
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Stop FM",
+          "name": "stop",
+          "options": [],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "Official charts",
+      "name": "toplist",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "List the official charts",
+          "name": "list",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Show a chart's tracks, optionally playing it",
+          "name": "show",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "play",
+              "name": "play",
+              "short": null,
+              "takes_value": false
+            }
+          ],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "The account's music cloud",
+      "name": "cloud",
+      "options": [
+        {
+          "help": null,
+          "long": "limit",
+          "name": "limit",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": null,
+          "long": "offset",
+          "name": "offset",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Start playing instead of listing",
+          "long": "play",
+          "name": "play",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Like the current or a specific track",
+      "name": "like",
+      "options": [
+        {
+          "help": null,
+          "long": "id",
+          "name": "id",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Remove the like instead of adding it",
+          "long": "unlike",
+          "name": "unlike",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "The account's liked tracks",
+      "name": "liked",
+      "options": [
+        {
+          "help": "Start playing instead of listing",
+          "long": "play",
+          "name": "play",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Inspect or modify the play queue",
+      "name": "queue",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "List queued tracks",
+          "name": "list",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Append tracks to the queue",
+          "name": "add",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "query",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "id",
+              "name": "ids",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": "Insert after the current track instead of at the end",
+              "long": "next",
+              "name": "next",
+              "short": null,
+              "takes_value": false
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Remove a queued track by index",
+          "name": "remove",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "index",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Move a queued track to a new index",
+          "name": "move",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "from",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": null,
+              "name": "to",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Remove everything from the queue",
+          "name": "clear",
+          "options": [],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "Search the catalogue",
+      "name": "search",
+      "options": [
+        {
+          "help": null,
+          "long": null,
+          "name": "query",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "What to search for",
+          "long": "kind",
+          "name": "kind",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": null,
+          "long": "limit",
+          "name": "limit",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": null,
+          "long": "offset",
+          "name": "offset",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "List or open playlists",
+      "name": "playlist",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "List the signed-in user's playlists",
+          "name": "list",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Show the tracks of a playlist",
+          "name": "show",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Create a playlist and print its id",
+          "name": "create",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "name",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "description",
+              "name": "description",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": "Hide the playlist from the public profile",
+              "long": "private",
+              "name": "private",
+              "short": null,
+              "takes_value": false
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Rename a playlist",
+          "name": "rename",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": null,
+              "name": "name",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Replace a playlist's description",
+          "name": "describe",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": null,
+              "name": "description",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Add tracks to a playlist by id",
+          "name": "add",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "ids",
+              "name": "ids",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Remove tracks from a playlist by id",
+          "name": "remove",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "ids",
+              "name": "ids",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Delete a playlist. Requires `--yes`",
+          "name": "delete",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "yes",
+              "name": "yes",
+              "short": null,
+              "takes_value": false
+            }
+          ],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "Show an artist and their albums",
+      "name": "artist",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "Show an artist profile: counts, aliases and biography",
+          "name": "show",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "List an artist's albums, newest first",
+          "name": "albums",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "limit",
+              "name": "limit",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": null,
+              "long": "offset",
+              "name": "offset",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "Show, play or queue an album",
+      "name": "album",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "Show an album's metadata and track list",
+          "name": "show",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Replace the queue with the album and start playing",
+          "name": "play",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Append the album to the queue",
+          "name": "queue",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "id",
+              "short": null,
+              "takes_value": true
+            },
+            {
+              "help": "Insert directly after the current track",
+              "long": "next",
+              "name": "next",
+              "short": null,
+              "takes_value": false
+            }
+          ],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "Print lyrics for a track (requires ncmapi 1.1)",
+      "name": "lyrics",
+      "options": [
+        {
+          "help": null,
+          "long": "id",
+          "name": "id",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Include translations when the provider has them",
+          "long": "translate",
+          "name": "translate",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Print public comments for a track",
+      "name": "comments",
+      "options": [
+        {
+          "help": null,
+          "long": "id",
+          "name": "id",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": null,
+          "long": "limit",
+          "name": "limit",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": null,
+          "long": "offset",
+          "name": "offset",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Show configured plugin hooks and whether they are running",
+      "name": "hooks",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Show what you have listened to, newest first",
+      "name": "history",
+      "options": [
+        {
+          "help": "How many plays to show",
+          "long": "limit",
+          "name": "limit",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Stop (pause) playback after a delay. `30m`, `1h`, `90s`, `off`",
+      "name": "sleep",
+      "options": [
+        {
+          "help": null,
+          "long": null,
+          "name": "spec",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Show or set the streaming quality for subsequent tracks",
+      "name": "quality",
+      "options": [
+        {
+          "help": null,
+          "long": null,
+          "name": "quality",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Show the current playback state",
+      "name": "status",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Save a session cookie so the provider accepts requests",
+      "name": "login",
+      "options": [
+        {
+          "help": "File containing the cookie header; `-` reads stdin",
+          "long": "cookie-file",
+          "name": "cookie_file",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Sign in with a QR code",
+          "long": "qr",
+          "name": "qr",
+          "short": null,
+          "takes_value": false
+        },
+        {
+          "help": "Skip the browser and print the QR code in the terminal",
+          "long": "no-browser",
+          "name": "no_browser",
+          "short": null,
+          "takes_value": false
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Remove the stored session",
+      "name": "logout",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Show the signed-in account",
+      "name": "whoami",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Internal: host macOS Now Playing and media keys",
+      "name": "media-host",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "List audio output devices",
+      "name": "devices",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Select an output device (`default` restores the system default)",
+      "name": "audio-device",
+      "options": [
+        {
+          "help": null,
+          "long": null,
+          "name": "device",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Manage the persistent stream cache",
+      "name": "cache",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "Show cache usage and limits",
+          "name": "status",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Remove every cached stream",
+          "name": "clear",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Set the capacity in MiB; the daemon restarts",
+          "name": "limit",
+          "options": [
+            {
+              "help": null,
+              "long": null,
+              "name": "mb",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Enable the cache; the daemon restarts",
+          "name": "on",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Disable the cache; the daemon restarts",
+          "name": "off",
+          "options": [],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "List the available colour themes",
+      "name": "themes",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Show or change interface preferences",
+      "name": "ui",
+      "options": [
+        {
+          "help": "Theme name from `lekima themes`, or `auto`",
+          "long": "theme",
+          "name": "theme",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Glyph set: `unicode` or `ascii`",
+          "long": "glyphs",
+          "name": "glyphs",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Row rhythm: `compact` or `comfortable`",
+          "long": "density",
+          "name": "density",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Animation policy: `auto`, `full` or `reduced`",
+          "long": "motion",
+          "name": "motion",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Lyrics offset in milliseconds, applied when the TUI starts",
+          "long": "lyrics-offset",
+          "name": "lyrics_offset",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Translated lyrics under the original: `on` or `off`",
+          "long": "translation",
+          "name": "translation",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Zen Mode visualiser style: `disc`, `ring` or `orbit`",
+          "long": "zen-style",
+          "name": "zen_style",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Run an MCP (Model Context Protocol) server over stdio",
+      "name": "mcp",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Stream daemon events as newline-delimited JSON",
+      "name": "watch",
+      "options": [
+        {
+          "help": "Comma-separated kinds: status,queue,like. Default: all",
+          "long": "events",
+          "name": "events",
+          "short": null,
+          "takes_value": true
+        },
+        {
+          "help": "Replay frames after this sequence number",
+          "long": "since",
+          "name": "since",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    },
+    {
+      "about": "Manage the background player daemon",
+      "name": "daemon",
+      "options": [],
+      "subcommands": [
+        {
+          "about": "Start the daemon in the background",
+          "name": "start",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Stop the daemon",
+          "name": "stop",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Report whether the daemon is running",
+          "name": "status",
+          "options": [],
+          "subcommands": []
+        },
+        {
+          "about": "Run in the foreground (internal; used by autostart)",
+          "name": "run",
+          "options": [
+            {
+              "help": "Detach from the terminal and log to file",
+              "long": "detached",
+              "name": "detached",
+              "short": null,
+              "takes_value": false
+            }
+          ],
+          "subcommands": []
+        },
+        {
+          "about": "Print the tail of the daemon log",
+          "name": "logs",
+          "options": [
+            {
+              "help": null,
+              "long": "lines",
+              "name": "lines",
+              "short": null,
+              "takes_value": true
+            }
+          ],
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "Check installation, configuration, session and audio device",
+      "name": "doctor",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Machine-readable command catalogue",
+      "name": "capabilities",
+      "options": [],
+      "subcommands": []
+    },
+    {
+      "about": "Generate shell completions",
+      "name": "completions",
+      "options": [
+        {
+          "help": null,
+          "long": null,
+          "name": "shell",
+          "short": null,
+          "takes_value": true
+        }
+      ],
+      "subcommands": []
+    }
+  ]
+}

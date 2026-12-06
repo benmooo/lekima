@@ -2,8 +2,9 @@
 
 > NetEase Cloud Music in your terminal. Vim-first, agent-native.
 
-Status: **Living document** — shipped through 0.15.0 · Owner: @benmooo · Rewrite
-of the archived Go project [`benmooo/lekima`](https://github.com/benmooo/lekima)
+Status: **Living document** — shipped through 0.15.0 · 0.16 (contracts) in
+progress · Owner: @benmooo · Rewrite of the archived Go project
+[`benmooo/lekima`](https://github.com/benmooo/lekima)
 
 ---
 
@@ -204,9 +205,21 @@ high-resolution Braille spinning disc and reactive circular audio spectrum
 emission bridges and translations, full transport keys, ASCII twins, and
 reduced-motion support across all 17 themes.
 
+### v0.16 — “contract and confidence” (shipped in 0.16.0)
+
+> Specification and audit: [`contracts.md`](./contracts.md).
+
+No new user-facing surface. Freezes the public contract — CLI command tree,
+`--json` envelope, exit codes, IPC command/reply tags, error codes, MCP tools,
+HTTP routes, hook capabilities — with reviewed golden files, and hardens the
+provider mapping with property tests over arbitrary text and JSON. The same
+document carries the 1.0 readiness audit.
+
 ### Closed candidates
 
-The roadmap bucket is now empty. Closed by product decision:
+The feature roadmap bucket is empty; the next milestone is 1.0 readiness
+(§4–§5 of [`contracts.md`](./contracts.md)), not another feature. Closed by
+product decision:
 
 - **Scrobbling / cloud listening history** — the history is a personal log on
   this machine; nothing is uploaded to an external account (ADR-014).
@@ -318,8 +331,8 @@ Global — `q`/`Ctrl-c` quit, `?` help, `/` search, `:` command line,
 - Every control is reachable by keyboard; no key requires a modifier combo that
   terminals commonly swallow.
 - Colour is never the only signal (icons + text).
-- `NO_COLOR`, `LEKIMA_THEME=light|dark|auto|<palette>` (twelve palettes,
-  including a light-terminal theme), and a monochrome-safe theme.
+- `NO_COLOR`, `LEKIMA_THEME=light|dark|auto|<palette>` (seventeen palettes,
+  including five light-terminal themes), and a monochrome-safe theme.
 - `LEKIMA_COLOR=truecolor|256|16|mono` downgrades the palette; `LEKIMA_MOTION`
   and `[ui] motion` freeze animation; selection is reverse video in mono.
 - Alternate screen is configurable; on exit the terminal is always restored
@@ -469,6 +482,7 @@ token.
 | **M16 Design system** (done, 0.12.0) | `lekima ui`, measurable theme contract, one list grammar, unified surfaces, colour downgrade, reduced motion, text fixtures | 0.12.0 released |
 | **M17 Playlist editing** (done, 0.13.0) | Create, rename, describe, add/remove tracks and delete, with `ncmapi 1.10` write routes | 0.13.0 |
 | **M18 Resilient output** (done, 0.14.0) | Live output device switching across CLI/TUI/IPC/MCP/HTTP/hooks and automatic hot-swap recovery | 0.14.0 |
+| **M19 Contracts** (in progress, 0.16.0) | Golden tests for CLI/IPC/MCP/HTTP surfaces, property tests on provider mapping, 1.0 readiness audit | All contract tests green on macOS + Linux |
 
 ## 9. Risks & mitigations
 
@@ -477,7 +491,7 @@ token.
 | NetEase changes signing/anti-bot | Playback breaks | Keep transport isolated in `ncmapi`; contract tests; fast releases |
 | VIP/region restrictions on stream URLs | “No URL” for many tracks | Distinguish `unsupported` from `backend`; skip-with-notice; document |
 | Audio backend differences (CoreAudio, ALSA, Pulse) | Silence/crash | rodio + device enumeration in `doctor`; `--audio-device`; integration test on CI |
-| Terminal escape injection via metadata | Security | Sanitize all external strings (unit-tested) |
+| Terminal escape injection via metadata | Security | Sanitize all external strings (unit and property tested) |
 | Daemon/CLI version skew | Weird behaviour | Protocol version field; client refuses unknown major |
 | Cookie theft | Account compromise | `0600` session file, no logging, permission check on startup |
 | Scope creep (social features) | Never ships | Non-goals above; milestones |
@@ -488,10 +502,14 @@ token.
    is opt-in, persisted with `[ui] density`, and both are settable from
    `lekima ui`. The sidebar stays visible at 64 columns and wider because it is
    the library and playlist switcher, not decoration.
-2. **Visual direction — decided.** The twelve palettes are frozen; the default
-   `cyber` is polished rather than replaced, and every palette meets the
-   documented contrast floors. See
+2. **Visual direction — decided.** The seventeen palettes are frozen (twelve
+   from 0.12, five light themes added in 0.15); the default `cyber` is polished
+   rather than replaced, and every palette meets the documented contrast
+   floors. See
    [`proposals/2026-11-25-ux-design-system.md`](proposals/2026-11-25-ux-design-system.md).
+3. **Public contract — decided.** Command names, JSON fields, error codes and
+   exit codes are frozen by reviewed golden tests, with an additive-minor /
+   breaking-major policy. See [`contracts.md`](contracts.md) and ADR-017.
 3. **Extensions.** Desktop notifications and listening history shipped in
    0.10.0, plugin hooks in 0.11.0, and the TUI design system in 0.12.0.
    Scrobbling, Windows and in-process sandboxing stay closed (ADRs 013–015).

@@ -1,6 +1,6 @@
 # TUI backlog — rendering, interaction, accessibility
 
-Status: **Living document** · Last reviewed: 2026-11-15
+Status: **Living document** · Last reviewed: 2026-12-02
 
 The visual language in [`sprint-2/tui-visual-design.md`](./sprint-2/tui-visual-design.md)
 is adopted: a HUD line, a rule, a dense list and a command bar, with no boxed
@@ -341,6 +341,10 @@ for errors and likes. Keep the glyph as the non-colour signal.
 **Done when:** palette semantics are consistent across HUD, help and toasts.
 
 ### TUI-20 — No light-terminal or environment theme support
+
+> **Status: shipped in 0.12.0.** `LEKIMA_THEME`, `auto` detection and light
+> palettes now exist (`theme.rs::Theme::resolve`). The text below records the
+> original gap; five more light palettes landed in 0.15.0.
 
 **Where:** `theme.rs` `Theme::resolve`; product design §5.4.
 
