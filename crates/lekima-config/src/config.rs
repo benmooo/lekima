@@ -69,7 +69,8 @@ impl Default for PlaybackConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct UiConfig {
-    /// `cyber` (default), `amber` or `mono`.
+    /// `system` (default) inherits the terminal's own palette; any name from
+    /// `lekima themes` pins a fixed palette instead.
     pub theme: String,
     /// `unicode` (default) or `ascii` block-drawing set.
     pub glyphs: String,
@@ -91,7 +92,7 @@ pub struct UiConfig {
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
-            theme: "cyber".to_owned(),
+            theme: "system".to_owned(),
             glyphs: "unicode".to_owned(),
             density: "compact".to_owned(),
             motion: "auto".to_owned(),
@@ -442,7 +443,7 @@ mod tests {
         let config: Config = toml::from_str("[playback]\nvolume = 0.25\n").unwrap();
         assert!((config.playback.volume - 0.25).abs() < f32::EPSILON);
         assert_eq!(config.daemon.log_level, "info");
-        assert_eq!(config.ui.theme, "cyber");
+        assert_eq!(config.ui.theme, "system");
         assert_eq!(config.ui.glyphs, "unicode");
         assert_eq!(config.ui.density, "compact");
         assert!(config.provider.cache);

@@ -64,6 +64,13 @@ $ lekima status --json
 
 ## Status
 
+`0.17.0` adds the `system` TUI theme and makes it the default: text and
+background defer to the terminal, accents use ANSI palette slots, and selection
+is reverse video, so lekima follows the terminal and OS colour scheme without
+configuration. `cyber` remains available as the signature fixed palette; an
+explicit `[ui] theme` is unchanged. See
+[`docs/terminal-setup.md`](docs/terminal-setup.md#themes).
+
 `0.16.0` is the contract-and-confidence slice: it freezes the
 public surfaces — CLI command tree, `--json` envelope, exit codes, IPC
 commands/replies, error codes, MCP tools, HTTP routes and hook capabilities —
@@ -167,8 +174,9 @@ Homebrew tap. See [install](docs/install.md) and [first run](docs/first-run.md).
 Working: search, playlists, timed lyrics, browser-assisted login, daily mix,
 personal FM, likes, charts, the music cloud, playback through a background
 daemon, a vim-driven TUI (responsive HUD, real spectrum, buffered shading,
-lyrics pane, history, UI settings, seventeen themes), device selection, gapless
-playback, MPRIS/Now Playing, push events (`lekima watch`), an MCP stdio server
+lyrics pane, history, UI settings, eighteen themes including a `system` theme
+that inherits the terminal palette), device selection, gapless playback,
+MPRIS/Now Playing, push events (`lekima watch`), an MCP stdio server
 (`lekima mcp`) and token-guarded HTTP control with a built-in phone remote
 (`lekima serve --http`, see [docs/http.md](docs/http.md)). `ncmapi` 1.10 is
 published on crates.io.

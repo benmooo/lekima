@@ -427,7 +427,7 @@ enabled = true
 limit_mb = 256
 
 [ui]
-theme = "cyber"          # cyber | amber | mono | light | … (LEKIMA_THEME wins)
+theme = "system"         # system | cyber | amber | mono | light | … (LEKIMA_THEME wins)
 alternate_screen = true
 show_help_on_start = false
 
@@ -633,7 +633,8 @@ Working end to end against the live provider:
 - HTTP control (`lekima serve --http`) with a bearer token, status/queue reads,
   the allowlisted command surface and an embedded neon web remote at `/`
 - TUI: HUD, real spectrum, track table, sidebar, queue and lyrics panes, history,
-  settings palette, seventeen themes (including five light terminal palettes),
+  settings palette, eighteen themes (including five light terminal palettes and
+  a `system` theme that inherits the terminal's own palette),
   search prompt, `:` command line, help overlay, vim keys, Zen Mode
 - sequenced push events (`lekima watch`) and an MCP stdio server (`lekima mcp`)
 

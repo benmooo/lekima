@@ -3,6 +3,24 @@
 All notable changes to lekima are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and semantic versioning.
 
+## 0.17.0 — 2026-12-08
+
+### Added
+
+- `system` TUI theme: inherits the terminal's foreground, background and ANSI
+  palette (with reverse-video selection) so the interface stays cohesive with
+  the terminal and the OS colour scheme it follows. Select it with
+  `lekima ui --theme system`, `LEKIMA_THEME=system`, `:theme system`, or the
+  settings overlay.
+
+### Changed
+
+- `system` is now the default theme, so any config that does not set
+  `[ui] theme` (and every fresh install) follows the terminal and OS appearance
+  without configuration. An explicit `theme = "cyber"` (or any other palette) is
+  unchanged; unknown names fall back to `system`; `default` resolves to
+  `system`, while `auto` keeps the old `COLORFGBG` light/cyber heuristic.
+
 ## 0.16.0 — 2026-12-06
 
 ### Added

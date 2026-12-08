@@ -25,7 +25,7 @@ disable font smoothing/thickness changes while testing density.
 
 ```toml
 [ui]
-theme = "cyber"          # cyber | amber | mono | … (see the theme table)
+theme = "system"         # system | cyber | amber | mono | … (see the theme table)
 glyphs = "unicode"       # unicode | ascii
 density = "compact"      # compact | comfortable
 motion = "auto"          # auto | full | reduced
@@ -138,9 +138,23 @@ return {
 `lekima themes` lists them; `S` cycles them live; `:theme <name>` jumps
 directly. All themes keep the terminal background untouched.
 
+`system` is the default: text and background defer to the terminal (and
+therefore to the OS appearance it follows), and accents use ANSI palette slots
+instead of baked-in RGB values. It looks native under any terminal theme, light
+or dark, and follows a colour-scheme switch without restarting lekima. Pick a
+fixed palette if you want a specific look regardless of the terminal:
+
+```bash
+lekima ui --theme cyber     # pin a fixed palette
+lekima ui --theme default   # go back to the system default
+# or, for one run:
+LEKIMA_THEME=cyber lekima tui
+```
+
 | Theme | Accent | Secondary | Hot |
 | --- | --- | --- | --- |
-| `cyber` (default) | `#00FF9C` | `#00E5FF` | `#FF2E88` |
+| `system` (default) | terminal cyan | terminal blue | terminal red |
+| `cyber` | `#00FF9C` | `#00E5FF` | `#FF2E88` |
 | `amber` | `#FFB000` | `#FFD666` | `#FF5A1F` |
 | `mono` | white | gray | white |
 | `dracula` | `#50FA7B` | `#8BE9FD` | `#FF79C6` |

@@ -96,7 +96,7 @@ fn main() {
 
     let mut width = 126u16;
     let mut height = 22u16;
-    let mut theme_name = "cyber".to_owned();
+    let mut theme_name = "system".to_owned();
     let mut glyphs = "unicode".to_owned();
     let mut density = "compact".to_owned();
     let mut mode = "normal".to_owned();

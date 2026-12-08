@@ -3517,10 +3517,7 @@ fn draw_settings(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
     for (index, (label, value)) in rows.iter().take(SETTINGS_ROWS).enumerate() {
         let selected = index == app.settings_selection;
         let style = if selected {
-            Style::new()
-                .fg(theme.selection_fg)
-                .bg(theme.selection_bg)
-                .add_modifier(Modifier::BOLD)
+            selection_style(theme)
         } else {
             Style::new().fg(theme.text)
         };
@@ -3799,10 +3796,15 @@ fn volume_bar(volume: f32, theme: &Theme) -> String {
 }
 
 fn selection_style(theme: &Theme) -> Style {
-    Style::new()
+    let style = Style::new()
         .fg(theme.selection_fg)
         .bg(theme.selection_bg)
-        .add_modifier(Modifier::BOLD)
+        .add_modifier(Modifier::BOLD);
+    if theme.selection_is_reversed() {
+        style.add_modifier(Modifier::REVERSED)
+    } else {
+        style
+    }
 }
 
 fn inactive_selection_style(theme: &Theme) -> Style {
@@ -5732,6 +5734,16 @@ mod tests {
         let theme = Theme::resolve_with("mono", "unicode", "compact", None, false, false);
         assert_eq!(theme.selection_bg, ratatui::style::Color::White);
         assert_eq!(theme.selection_fg, ratatui::style::Color::Black);
+    }
+
+    #[test]
+    fn system_selection_uses_terminal_reverse_video() {
+        use ratatui::style::Modifier;
+
+        let system = super::selection_style(&Theme::system());
+        assert!(system.add_modifier.contains(Modifier::REVERSED));
+        let cyber = super::selection_style(&Theme::cyber());
+        assert!(!cyber.add_modifier.contains(Modifier::REVERSED));
     }
 
     #[test]

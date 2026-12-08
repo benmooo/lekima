@@ -192,8 +192,9 @@ fn themes_are_listed_for_agents() {
     assert!(output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
     let themes = json["data"]["themes"].as_array().expect("themes");
-    assert_eq!(themes.len(), 17);
+    assert_eq!(themes.len(), 18);
     assert!(themes.iter().any(|theme| theme == "dracula"));
+    assert!(themes.iter().any(|theme| theme == "system"));
     assert!(themes.iter().any(|theme| theme == "catppuccin"));
     assert!(themes.iter().any(|theme| theme == "light"));
     assert!(themes.iter().any(|theme| theme == "solarized-light"));
@@ -419,7 +420,8 @@ fn ui_reports_the_effective_preferences() {
     let json: serde_json::Value =
         serde_json::from_slice(&output.stdout).expect("valid json envelope");
     assert_eq!(json["ok"], true);
-    assert_eq!(json["data"]["theme"], "cyber");
+    assert_eq!(json["data"]["theme"], "system");
+    assert_eq!(json["data"]["resolved_theme"], "system");
     assert_eq!(json["data"]["glyphs"], "unicode");
     assert_eq!(json["data"]["density"], "compact");
     assert_eq!(json["data"]["motion"], "auto");

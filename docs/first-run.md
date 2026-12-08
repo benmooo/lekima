@@ -52,7 +52,7 @@ quality = "exhigh"
 volume = 0.7
 
 [ui]
-theme = "cyber"
+theme = "system"
 glyphs = "unicode"
 density = "compact"
 lyrics_translation = false

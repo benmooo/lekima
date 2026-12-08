@@ -46,7 +46,7 @@ pub struct UiPreferences {
 impl Default for UiPreferences {
     fn default() -> Self {
         Self {
-            theme: "cyber".to_owned(),
+            theme: "system".to_owned(),
             glyphs: "unicode".to_owned(),
             density: "compact".to_owned(),
             motion: "auto".to_owned(),
@@ -3165,7 +3165,7 @@ mod tests {
         assert_eq!(app.mode, Mode::Settings);
         let action = app.handle_key(key(KeyCode::Char('l')));
         assert!(matches!(action, Action::UiChanged));
-        assert_eq!(app.preferences.theme, "amber");
+        assert_eq!(app.preferences.theme, "cyber");
         assert!(app.changed_preferences().is_some());
     }
 

@@ -2,8 +2,8 @@
 
 > NetEase Cloud Music in your terminal. Vim-first, agent-native.
 
-Status: **Living document** — shipped through 0.15.0 · 0.16 (contracts) in
-progress · Owner: @benmooo · Rewrite of the archived Go project
+Status: **Living document** — shipped through 0.17.0 · Owner: @benmooo ·
+Rewrite of the archived Go project
 [`benmooo/lekima`](https://github.com/benmooo/lekima)
 
 ---
@@ -215,6 +215,17 @@ HTTP routes, hook capabilities — with reviewed golden files, and hardens the
 provider mapping with property tests over arbitrary text and JSON. The same
 document carries the 1.0 readiness audit.
 
+### v0.17 — “system theme” (shipped in 0.17.0)
+
+> Theme reference: [`terminal-setup.md#themes`](./terminal-setup.md#themes).
+
+A terminal-native default: the new `system` theme uses the terminal’s default
+foreground and background, ANSI palette slots for accents, and reverse-video
+selection, so the interface matches the terminal — and the OS appearance it
+follows — with no baked-in RGB values. It follows a light/dark switch live and
+needs no restart. `system` is now the default; `cyber` remains the signature
+fixed palette and explicit configs keep working.
+
 ### Closed candidates
 
 The feature roadmap bucket is empty; the next milestone is 1.0 readiness
@@ -331,8 +342,10 @@ Global — `q`/`Ctrl-c` quit, `?` help, `/` search, `:` command line,
 - Every control is reachable by keyboard; no key requires a modifier combo that
   terminals commonly swallow.
 - Colour is never the only signal (icons + text).
-- `NO_COLOR`, `LEKIMA_THEME=light|dark|auto|<palette>` (seventeen palettes,
-  including five light-terminal themes), and a monochrome-safe theme.
+- `NO_COLOR`, `LEKIMA_THEME=light|dark|auto|system|<palette>` (eighteen
+  palettes, including five light-terminal themes, a monochrome-safe theme, and
+  `system`, which inherits the terminal's foreground, background and ANSI
+  palette so the TUI stays cohesive with the terminal and OS colour scheme).
 - `LEKIMA_COLOR=truecolor|256|16|mono` downgrades the palette; `LEKIMA_MOTION`
   and `[ui] motion` freeze animation; selection is reverse video in mono.
 - Alternate screen is configurable; on exit the terminal is always restored
@@ -502,10 +515,12 @@ token.
    is opt-in, persisted with `[ui] density`, and both are settable from
    `lekima ui`. The sidebar stays visible at 64 columns and wider because it is
    the library and playlist switcher, not decoration.
-2. **Visual direction — decided.** The seventeen palettes are frozen (twelve
-   from 0.12, five light themes added in 0.15); the default `cyber` is polished
-   rather than replaced, and every palette meets the documented contrast
-   floors. See
+2. **Visual direction — decided.** The palette set is stable: twelve palettes
+   from 0.12, five light themes from 0.15, and `system`, which adds no RGB
+   values of its own and instead inherits the terminal/OS colours. `system` is
+   the default so the TUI matches the terminal out of the box; `cyber` remains
+   the signature fixed palette, and every fixed palette meets the documented
+   contrast floors. See
    [`proposals/2026-11-25-ux-design-system.md`](proposals/2026-11-25-ux-design-system.md).
 3. **Public contract — decided.** Command names, JSON fields, error codes and
    exit codes are frozen by reviewed golden tests, with an additive-minor /

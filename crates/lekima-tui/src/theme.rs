@@ -10,7 +10,8 @@
 use ratatui::style::Color;
 
 /// Canonical theme names, in settings-cycle order.
-pub const THEMES: [&str; 17] = [
+pub const THEMES: [&str; 18] = [
+    "system",
     "cyber",
     "amber",
     "mono",
@@ -498,6 +499,46 @@ impl Theme {
         }
     }
 
+    /// The terminal's own palette: default foreground/background plus the ANSI
+    /// colours, so the TUI matches whatever colour scheme the terminal (and the
+    /// operating system behind it) is already using.
+    ///
+    /// No RGB values are baked in. Text and ground use [`Color::Reset`], and the
+    /// selection is reverse video, so a light or dark terminal keeps its own
+    /// contrast. This is the closest thing to OpenCode's `system` theme: the
+    /// application inherits the host's colours instead of imposing a palette.
+    #[must_use]
+    pub const fn system() -> Self {
+        Self {
+            accent: Color::Cyan,
+            accent_alt: Color::Blue,
+            hot: Color::Red,
+            warn: Color::Yellow,
+            text: Color::Reset,
+            muted: Color::DarkGray,
+            dim: Color::DarkGray,
+            ground: Color::Reset,
+            selection_bg: Color::Reset,
+            selection_fg: Color::Reset,
+            panel: Color::Cyan,
+            overlay: Color::Red,
+            badge_bg: Color::Cyan,
+            badge_fg: Color::Black,
+            meter_full: Color::Cyan,
+            meter_empty: Color::DarkGray,
+            glyphs: Glyphs::UNICODE,
+            density: Density::Compact,
+            motion: Motion::Auto,
+        }
+    }
+
+    /// True when the selection should be drawn as reverse video rather than a
+    /// fixed background, so it stays legible on any terminal palette.
+    #[must_use]
+    pub fn selection_is_reversed(self) -> bool {
+        self.selection_fg == Color::Reset && self.selection_bg == Color::Reset
+    }
+
     /// Light terminal: dark text and muted fills, for light backgrounds.
     #[must_use]
     pub const fn light() -> Self {
@@ -923,8 +964,9 @@ impl Theme {
     /// Resolves the configured theme, glyph set and density.
     ///
     /// Precedence: `NO_COLOR` (mono) > `LEKIMA_THEME` > the configured theme.
-    /// `LEKIMA_THEME=auto` picks the light palette when `COLORFGBG` reports a
-    /// light background and `cyber` otherwise.
+    /// `auto` picks the light palette when `COLORFGBG` reports a light
+    /// background and `cyber` otherwise; `system` defers to the terminal's own
+    /// foreground, background and ANSI palette.
     #[must_use]
     pub fn resolve(name: &str, glyphs: &str, density: &str) -> Self {
         let env = std::env::var("LEKIMA_THEME").ok();
@@ -967,12 +1009,15 @@ impl Theme {
                 .trim()
                 .to_ascii_lowercase();
             match requested.as_str() {
-                "auto" | "default" if auto_light => Self::light(),
-                "auto" | "default" => Self::cyber(),
+                "auto" if auto_light => Self::light(),
+                "auto" => Self::cyber(),
+                "default" => Self::system(),
+                "cyber" => Self::cyber(),
                 "light" | "light-terminal" => Self::light(),
                 "dark" | "dark-terminal" => Self::cyber(),
                 "amber" => Self::amber(),
                 "mono" | "none" | "monochrome" => Self::mono(),
+                "system" | "terminal" | "native" => Self::system(),
                 "dracula" => Self::dracula(),
                 "gruvbox" | "gruv" => Self::gruvbox(),
                 "nord" => Self::nord(),
@@ -986,7 +1031,7 @@ impl Theme {
                 "catppuccin-latte" | "latte" => Self::catppuccin_latte(),
                 "gruvbox-light" | "gruv-light" => Self::gruvbox_light(),
                 "rose-pine-dawn" | "rosepine-dawn" | "dawn" => Self::rose_pine_dawn(),
-                _ => Self::cyber(),
+                _ => Self::system(),
             }
         };
         theme.glyphs = Glyphs::from_name(glyphs);
@@ -1005,10 +1050,12 @@ impl Theme {
     pub fn canonical_name(name: &str) -> Option<&'static str> {
         let requested = name.trim().to_ascii_lowercase();
         Some(match requested.as_str() {
-            "auto" | "default" => "auto",
+            "auto" => "auto",
+            "default" => "system",
             "dark" | "dark-terminal" => "cyber",
             "light" | "light-terminal" => "light",
             "mono" | "none" | "monochrome" => "mono",
+            "system" | "terminal" | "native" => "system",
             "amber" => "amber",
             "gruvbox" | "gruv" => "gruvbox",
             "gruvbox-light" | "gruv-light" => "gruvbox-light",
@@ -1039,7 +1086,7 @@ impl Theme {
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| configured.to_owned());
-        match Self::canonical_name(&requested).unwrap_or("cyber") {
+        match Self::canonical_name(&requested).unwrap_or("system") {
             "auto" => {
                 let light = std::env::var("COLORFGBG")
                     .ok()
@@ -1053,7 +1100,9 @@ impl Theme {
 
     #[must_use]
     pub fn is_mono(self) -> bool {
-        self.ground == Color::Reset
+        // `system` also uses a reset ground (it inherits the terminal), so the
+        // monochrome palette is identified by its white ink as well.
+        self.ground == Color::Reset && self.accent == Color::White && self.text == Color::White
     }
 }
 
@@ -1070,10 +1119,14 @@ mod tests {
     use super::Theme;
 
     #[test]
-    fn unknown_theme_names_fall_back_to_cyber() {
+    fn unknown_theme_names_fall_back_to_system() {
         assert_eq!(
             Theme::resolve_with("nope", "unicode", "compact", None, false, false).accent,
-            Theme::cyber().accent
+            Theme::system().accent
+        );
+        assert_eq!(
+            Theme::resolve_with("default", "unicode", "compact", None, false, false).accent,
+            Theme::system().accent
         );
     }
 
@@ -1093,6 +1146,42 @@ mod tests {
         assert_eq!(
             Theme::resolve_with("cyber", "ascii", "comfortable", None, false, false).density,
             super::Density::Comfortable
+        );
+    }
+
+    #[test]
+    fn system_theme_defers_to_the_terminal_palette() {
+        let theme = Theme::resolve_with("system", "unicode", "compact", None, false, false);
+        let system = Theme::system();
+        assert_eq!(theme.accent, system.accent);
+        assert_eq!(theme.text, system.text);
+        assert_eq!(Theme::canonical_name("system"), Some("system"));
+        assert_eq!(Theme::canonical_name("terminal"), Some("system"));
+        // Default foreground and background come from the terminal.
+        assert_eq!(theme.text, Color::Reset);
+        assert_eq!(theme.ground, Color::Reset);
+        // Accents use ANSI slots, so the terminal's palette supplies the values.
+        for color in [
+            theme.accent,
+            theme.accent_alt,
+            theme.hot,
+            theme.warn,
+            theme.panel,
+            theme.overlay,
+            theme.badge_bg,
+            theme.meter_full,
+        ] {
+            assert!(
+                !matches!(color, Color::Rgb(..)),
+                "{color:?} would bypass the terminal palette"
+            );
+        }
+        // Selection is reverse video, legible on light and dark terminals alike.
+        assert!(theme.selection_is_reversed());
+        assert!(!theme.is_mono(), "system must not be mistaken for mono");
+        assert!(
+            !Theme::resolve_with("cyber", "unicode", "compact", None, false, false)
+                .selection_is_reversed()
         );
     }
 
@@ -1280,6 +1369,16 @@ mod tests {
     fn mono_has_no_measurable_ground() {
         assert_eq!(
             super::contrast_ratio(Theme::mono().text, Theme::mono().ground),
+            None
+        );
+    }
+
+    #[test]
+    fn system_has_no_measurable_ground() {
+        // The real background belongs to the terminal, so contrast is the
+        // terminal's contract rather than the palette's.
+        assert_eq!(
+            super::contrast_ratio(Theme::system().text, Theme::system().ground),
             None
         );
     }

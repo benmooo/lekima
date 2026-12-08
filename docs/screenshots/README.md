@@ -7,7 +7,7 @@ diff.
 
 | Theme | Sizes | Surfaces |
 | --- | --- | --- |
-| `cyber` (default) | 80×24, 120×30, 160×40 | HUD, catalogue, queue, history, comments, settings |
+| `cyber` | 80×24, 120×30, 160×40 | HUD, catalogue, queue, history, comments, settings |
 | `mono` (`NO_COLOR`) | 80×24, 120×30, 160×40 | same |
 
 The files are plain text with trailing spaces trimmed; colour is not encoded.
